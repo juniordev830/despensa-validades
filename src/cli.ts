@@ -1,6 +1,6 @@
 import { emptyPantry, moveStock, registerLot, report, Lot, MovementType } from "./pantry";
 import { expiryReport } from "./expiry";
-import { productExpiryRiskReport } from "./product-risk";
+import { summarizeProductExpiryRisk } from "./product-risk";
 import { restockReport, RestockRule } from "./restock";
 import { planConsumption, PlannedDemand } from "./meal-plan";
 
@@ -95,10 +95,11 @@ try {
     pantry = moveStock(pantry, item.product, item.quantity, item.kind);
   }
   const baseReport = report(pantry);
-  const output = asOf === undefined ? baseReport : {
+  const expiry = asOf === undefined ? undefined : expiryReport(pantry, asOf, windowDays ?? 7);
+  const output = asOf === undefined || expiry === undefined ? baseReport : {
     ...baseReport,
-    expiry: expiryReport(pantry, asOf, windowDays ?? 7),
-    productRisk: productExpiryRiskReport(pantry, asOf, windowDays ?? 7),
+    expiry,
+    productRisk: summarizeProductExpiryRisk(expiry),
     ...(restockPath === undefined ? {} : {
       restock: restockReport(pantry, readJson(restockPath) as RestockRule[], asOf),
     }),
