@@ -1,5 +1,5 @@
 import { Pantry } from "./pantry";
-import { expiryReport, ExpiryStatus } from "./expiry";
+import { expiryReport, ExpiryReport, ExpiryStatus } from "./expiry";
 
 export interface ProductExpiryRisk {
   product: string;
@@ -23,7 +23,12 @@ export interface ProductExpiryRiskReport {
 export function productExpiryRiskReport(
   pantry: Pantry, asOf: string, windowDays = 7
 ): ProductExpiryRiskReport {
-  const report = expiryReport(pantry, asOf, windowDays);
+  return summarizeProductExpiryRisk(expiryReport(pantry, asOf, windowDays));
+}
+
+/** Reuse an already classified expiry report without mutating it. */
+export function summarizeProductExpiryRisk(report: ExpiryReport): ProductExpiryRiskReport {
+  const { asOf, windowDays } = report;
   const grouped = new Map<string, ProductExpiryRisk>();
 
   for (const lot of report.entries) {

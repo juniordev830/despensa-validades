@@ -1,7 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { emptyPantry, registerLot } = require("../dist/pantry.js");
-const { productExpiryRiskReport } = require("../dist/product-risk.js");
+const { expiryReport } = require("../dist/expiry.js");
+const { productExpiryRiskReport, summarizeProductExpiryRisk } = require("../dist/product-risk.js");
 
 function seed() {
   let state = emptyPantry();
@@ -50,4 +51,14 @@ test("does not include empty lots and returns a stable empty result", () => {
   assert.deepEqual(productExpiryRiskReport(emptyPantry(), "2026-11-08"), {
     asOf: "2026-11-08", windowDays: 7, products: [], totalAtRiskUnits: 0
   });
+});
+
+test("reuses expiry classifications without modifying the report", () => {
+  const pantry = seed();
+  const report = expiryReport(pantry, "2026-11-09", 0);
+  const snapshot = structuredClone(report);
+  const risk = summarizeProductExpiryRisk(report);
+  assert.deepEqual(risk, productExpiryRiskReport(pantry, "2026-11-09", 0));
+  assert.equal(risk.totalAtRiskUnits, report.unitsByStatus.expired + report.unitsByStatus.due_soon);
+  assert.deepEqual(report, snapshot);
 });
