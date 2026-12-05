@@ -37,7 +37,7 @@ function readJson(path: string): unknown {
 
 interface Scenario {
   lots: Lot[];
-  movements: { product: string; quantity: number; kind: MovementType }[];
+  movements: { product: string; quantity: number; kind: MovementType; date?: string }[];
 }
 
 function parseOptions(flags: string[]): { asOf?: string; windowDays?: number; restockPath?: string; planPath?: string } {
@@ -92,7 +92,7 @@ try {
   let pantry = emptyPantry();
   for (const lot of scenario.lots) pantry = registerLot(pantry, lot);
   for (const item of scenario.movements) {
-    pantry = moveStock(pantry, item.product, item.quantity, item.kind);
+    pantry = moveStock(pantry, item.product, item.quantity, item.kind, item.date);
   }
   const baseReport = report(pantry);
   const expiry = asOf === undefined ? undefined : expiryReport(pantry, asOf, windowDays ?? 7);
