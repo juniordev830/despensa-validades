@@ -99,3 +99,13 @@ O cadastro de lotes possui limite de 5.000 registros em uma mesma despensa para 
 Como testar a escolha de um lote quando quantidade e vencimento das alternativas são distintos? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+### Data do movimento
+
+Adicione `"date": "2026-11-08"` a um movimento no cenário quando
+quiser aplicar a validade naquela data. Um `consumed` não usa lotes com
+validade anterior a esse dia. Um `discarded` pode removê-los. Em ambos,
+a data é registrada no histórico; sem esse campo vale a regra original.
+Isso controla o saldo, não avalia se o alimento está próprio para consumo.
+Veja a [especificação](docs/specs/001-data-de-movimento.md).

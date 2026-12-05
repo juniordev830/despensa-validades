@@ -8,6 +8,7 @@ export interface Lot {
 export type MovementType = "consumed" | "discarded";
 export interface Movement {
   kind: MovementType;
+  date?: string;
   product: string;
   quantity: number;
   allocations: { lotId: string; quantity: number }[];
@@ -71,17 +72,27 @@ export function byExpiry(pantry: Pantry): Lot[] {
       a.id.localeCompare(b.id));
 }
 
-export function moveStock(pantry: Pantry, product: string, quantity: number, kind: MovementType): Pantry {
+export function moveStock(
+  pantry: Pantry, product: string, quantity: number, kind: MovementType, date?: string,
+): Pantry {
   validName(product, "Produto");
   requireQuantity(quantity);
   if (kind !== "consumed" && kind !== "discarded") {
     throw new Error("Movimento deve ser consumed ou discarded");
   }
+  if (date !== undefined && (typeof date !== "string" || !validDate(date))) {
+    throw new Error("Data do movimento invalida: use AAAA-MM-DD");
+  }
   const normalizedProduct = product.trim();
-  const eligible = pantry.lots.filter(lot => lot.product === normalizedProduct && lot.quantity > 0)
+  const eligible = pantry.lots.filter(lot =>
+    lot.product === normalizedProduct && lot.quantity > 0 &&
+    (kind !== "consumed" || date === undefined || lot.expiresOn >= date))
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.id.localeCompare(b.id));
   const available = eligible.reduce((sum, lot) => sum + lot.quantity, 0);
-  if (available < quantity) throw new Error("Estoque insuficiente para " + normalizedProduct);
+  if (available < quantity) {
+    const detail = kind === "consumed" && date !== undefined ? " na data " + date : "";
+    throw new Error("Estoque insuficiente" + detail + " para " + normalizedProduct);
+  }
   let remaining = quantity;
   const selected = new Map<string, number>();
   for (const lot of eligible) {
@@ -94,7 +105,9 @@ export function moveStock(pantry: Pantry, product: string, quantity: number, kin
   const lots = pantry.lots.map(lot => ({ ...lot, quantity: lot.quantity - (selected.get(lot.id) ?? 0) }));
   return {
     lots,
-    movements: [...pantry.movements, { kind, product: normalizedProduct, quantity, allocations }],
+    movements: [...pantry.movements, {
+      kind, product: normalizedProduct, quantity, allocations, ...(date === undefined ? {} : { date }),
+    }],
   };
 }
 
