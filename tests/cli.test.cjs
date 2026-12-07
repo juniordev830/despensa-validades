@@ -47,3 +47,44 @@ test("CLI rejects oversized JSON, invalid UTF-8 and directories", t => {
   assert.equal(directory.status, 2);
   assert.equal(directory.stdout, "");
 });
+
+test("CLI emits only aggregated risk when requested", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-risk-only-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const input = JSON.stringify({ lots: [
+    { id: "lote-local-a", product: "Arroz", expiresOn: "2026-11-07", quantity: 2 },
+    { id: "lote-local-b", product: "Arroz", expiresOn: "2026-11-09", quantity: 3 },
+  ], movements: [{ kind: "discarded", product: "Arroz", quantity: 1 }] });
+  fs.writeFileSync(file, input);
+  const full = run(file, "--as-of=2026-11-08", "--window=1");
+  assert.equal(full.status, 0, full.stderr);
+  const result = run(file, "--product-risk-only", "--as-of=2026-11-08", "--window=1");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), JSON.parse(full.stdout).productRisk);
+  assert.equal(JSON.parse(result.stdout).totalAtRiskUnits, 4);
+  assert.doesNotMatch(result.stdout, /lote-local|movements|allocations/);
+  assert.equal(fs.readFileSync(file, "utf8"), input);
+});
+
+test("CLI requires a date and rejects conflicting or duplicate risk-only options", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-risk-flags-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  fs.writeFileSync(file, JSON.stringify({ lots: [], movements: [] }));
+  const date = "--as-of=2026-11-08";
+  for (const [flags, message] of [
+    [["--product-risk-only"], /Informe --as-of/],
+    [[date, "--product-risk-only", "--restock=regras.json"], /nao pode ser usada/],
+    [[date, "--product-risk-only", "--plan=demandas.json"], /nao pode ser usada/],
+    [[date, "--product-risk-only", "--product-risk-only"], /duplicada/],
+  ]) {
+    const result = run(file, ...flags);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, message);
+  }
+  const empty = run(file, date, "--product-risk-only");
+  assert.equal(empty.status, 0, empty.stderr);
+  assert.deepEqual(JSON.parse(empty.stdout).products, []);
+});
