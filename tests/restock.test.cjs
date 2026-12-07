@@ -74,3 +74,26 @@ test("CLI prints optional reorder report and requires an explicit date", () => {
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--as-of/);
 });
+
+test("reads expiry entries only once for multiple products", t => {
+  const expiry = require("../dist/expiry.js");
+  const original = expiry.expiryReport;
+  let passes = 0;
+  t.mock.method(expiry, "expiryReport", (...args) => {
+    const report = original(...args);
+    const entries = report.entries;
+    report.entries = { *[Symbol.iterator]() { passes++; yield* entries; } };
+    return report;
+  });
+  const result = restockReport(seed(), [
+    { product: "Feijao", minimumUnits: 6, targetUnits: 10 },
+    { product: "Outro", minimumUnits: 1, targetUnits: 2 },
+    { product: "Arroz", minimumUnits: 5, targetUnits: 10 },
+  ], "2026-11-08");
+  assert.deepEqual(result.suggestions.map(row => [row.product, row.usableUnits,
+    row.expiredUnits, row.orderUnits]), [
+    ["Arroz", 4, 8, 6], ["Feijao", 5, 0, 5], ["Outro", 0, 0, 2],
+  ]);
+  assert.equal(result.totalOrderUnits, 13);
+  assert.equal(passes, 1);
+});

@@ -28,6 +28,17 @@ export function restockReport(pantry: Pantry, rules: RestockRule[], asOf: string
   if (!Array.isArray(rules)) throw new Error("Regras de reposicao devem ser uma lista");
   if (rules.length > 1000) throw new Error("Limite de 1000 regras de reposicao");
   const lots = expiryReport(pantry, asOf, 0).entries;
+  // Index quantities once so adding a rule does not traverse all lots again.
+  const totalsByProduct = new Map<string, { usableUnits: number; expiredUnits: number }>();
+  for (const lot of lots) {
+    let totals = totalsByProduct.get(lot.product);
+    if (!totals) {
+      totals = { usableUnits: 0, expiredUnits: 0 };
+      totalsByProduct.set(lot.product, totals);
+    }
+    if (lot.status === "expired") totals.expiredUnits += lot.quantity;
+    else totals.usableUnits += lot.quantity;
+  }
   const seen = new Set<string>();
 
   const suggestions = rules.map(rule => {
@@ -48,13 +59,8 @@ export function restockReport(pantry: Pantry, rules: RestockRule[], asOf: string
       throw new Error("Minimo e alvo devem ser inteiros validos, com alvo >= minimo");
     }
 
-    let usableUnits = 0;
-    let expiredUnits = 0;
-    for (const lot of lots) {
-      if (lot.product !== product) continue;
-      if (lot.status === "expired") expiredUnits += lot.quantity;
-      else usableUnits += lot.quantity;
-    }
+    const { usableUnits, expiredUnits } = totalsByProduct.get(product) ??
+      { usableUnits: 0, expiredUnits: 0 };
     if (!Number.isSafeInteger(usableUnits) || !Number.isSafeInteger(expiredUnits)) {
       throw new Error("Quantidade total excede o limite seguro");
     }
