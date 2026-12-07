@@ -58,7 +58,7 @@ export function registerLot(pantry: Pantry, lot: Lot): Pantry {
     throw new Error("Lote duplicado: " + id);
   }
   return {
-    lots: [...pantry.lots, { ...lot, id, product }],
+    lots: [...pantry.lots, { id, product, expiresOn: lot.expiresOn, quantity: lot.quantity }],
     movements: [...pantry.movements],
   };
 }

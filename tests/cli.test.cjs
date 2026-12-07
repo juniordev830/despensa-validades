@@ -88,3 +88,26 @@ test("CLI requires a date and rejects conflicting or duplicate risk-only options
   assert.equal(empty.status, 0, empty.stderr);
   assert.deepEqual(JSON.parse(empty.stdout).products, []);
 });
+
+test("CLI omits unsupported lot metadata in inventory and expiry reports", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-lot-shape-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const input = JSON.stringify({ lots: [
+    { id: "lote-1", product: "Arroz", expiresOn: "2026-11-08", quantity: 4,
+      internalNote: "Anotação fictícia" }
+  ], movements: [{ kind: "discarded", product: "Arroz", quantity: 1 }] });
+  fs.writeFileSync(file, input);
+  const expected = { id: "lote-1", product: "Arroz", expiresOn: "2026-11-08", quantity: 3 };
+  const plain = run(file);
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.deepEqual(JSON.parse(plain.stdout).lots, [expected]);
+
+  const dated = run(file, "--as-of=2026-11-08", "--window=0");
+  assert.equal(dated.status, 0, dated.stderr);
+  const output = JSON.parse(dated.stdout);
+  assert.deepEqual(output.lots, [expected]);
+  assert.deepEqual(output.expiry.entries, [{ ...expected, daysUntilExpiry: 0, status: "due_soon" }]);
+  assert.equal(output.productRisk.totalAtRiskUnits, 3);
+  assert.equal(fs.readFileSync(file, "utf8"), input);
+});

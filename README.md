@@ -24,6 +24,10 @@ node dist/cli.js examples/scenario.json
 
 O arquivo `examples/scenario.json` cadastra dois lotes de arroz e um de feijão; depois consome quatro unidades de arroz e descarta uma de feijão. O relatório mostra que o lote mais próximo do vencimento é consumido primeiro.
 
+Cada lote usa só `id`, `product`, `expiresOn` e `quantity`. Campos extras no
+arquivo não são copiados para o estoque ou para os relatórios; o JSON de entrada
+permanece intacto. Veja a [especificação do lote](docs/specs/002-campos-de-lote.md).
+
 ## Testes
 
 `npm test` compila o TypeScript e roda testes automatizados cobrindo ordem FEFO, empate, imutabilidade, histórico, datas inválidas, duplicidade, consumo e descarte.
