@@ -40,11 +40,20 @@ interface Scenario {
   movements: { product: string; quantity: number; kind: MovementType; date?: string }[];
 }
 
-function parseOptions(flags: string[]): { asOf?: string; windowDays?: number; restockPath?: string; planPath?: string } {
+interface Options {
+  asOf?: string;
+  windowDays?: number;
+  restockPath?: string;
+  planPath?: string;
+  productRiskOnly: boolean;
+}
+
+function parseOptions(flags: string[]): Options {
   let asOf: string | undefined;
   let windowDays: number | undefined;
   let restockPath: string | undefined;
   let planPath: string | undefined;
+  let productRiskOnly = false;
   for (const flag of flags) {
     if (flag.startsWith("--as-of=")) {
       if (asOf !== undefined) throw new Error("Opcao --as-of duplicada");
@@ -62,6 +71,9 @@ function parseOptions(flags: string[]): { asOf?: string; windowDays?: number; re
       if (planPath !== undefined) throw new Error("Opcao --plan duplicada");
       planPath = flag.slice("--plan=".length);
       if (!planPath.trim()) throw new Error("Arquivo de demandas obrigatorio");
+    } else if (flag === "--product-risk-only") {
+      if (productRiskOnly) throw new Error("Opcao --product-risk-only duplicada");
+      productRiskOnly = true;
     } else {
       throw new Error("Opcao desconhecida: " + flag);
     }
@@ -75,14 +87,20 @@ function parseOptions(flags: string[]): { asOf?: string; windowDays?: number; re
   if (planPath !== undefined && asOf === undefined) {
     throw new Error("Informe --as-of junto com --plan");
   }
-  return { asOf, windowDays, restockPath, planPath };
+  if (productRiskOnly && asOf === undefined) {
+    throw new Error("Informe --as-of junto com --product-risk-only");
+  }
+  if (productRiskOnly && (restockPath !== undefined || planPath !== undefined)) {
+    throw new Error("Opcao --product-risk-only nao pode ser usada com --restock ou --plan");
+  }
+  return { asOf, windowDays, restockPath, planPath, productRiskOnly };
 }
 
 try {
   if (process.argv.length < 3 || process.argv.length > 7) {
-    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json]");
+    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only]");
   }
-  const { asOf, windowDays, restockPath, planPath } = parseOptions(process.argv.slice(3));
+  const { asOf, windowDays, restockPath, planPath, productRiskOnly } = parseOptions(process.argv.slice(3));
   const raw = readJson(process.argv[2]);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Cenario invalido");
   const scenario = raw as Scenario;
@@ -94,19 +112,24 @@ try {
   for (const item of scenario.movements) {
     pantry = moveStock(pantry, item.product, item.quantity, item.kind, item.date);
   }
-  const baseReport = report(pantry);
-  const expiry = asOf === undefined ? undefined : expiryReport(pantry, asOf, windowDays ?? 7);
-  const output = asOf === undefined || expiry === undefined ? baseReport : {
-    ...baseReport,
-    expiry,
-    productRisk: summarizeProductExpiryRisk(expiry),
-    ...(restockPath === undefined ? {} : {
-      restock: restockReport(pantry, readJson(restockPath) as RestockRule[], asOf),
-    }),
-    ...(planPath === undefined ? {} : {
-      consumptionPlan: planConsumption(pantry, readJson(planPath) as PlannedDemand[], asOf),
-    }),
-  };
+  let output: unknown;
+  if (asOf === undefined) {
+    output = report(pantry);
+  } else {
+    const expiry = expiryReport(pantry, asOf, windowDays ?? 7);
+    const productRisk = summarizeProductExpiryRisk(expiry);
+    output = productRiskOnly ? productRisk : {
+      ...report(pantry),
+      expiry,
+      productRisk,
+      ...(restockPath === undefined ? {} : {
+        restock: restockReport(pantry, readJson(restockPath) as RestockRule[], asOf),
+      }),
+      ...(planPath === undefined ? {} : {
+        consumptionPlan: planConsumption(pantry, readJson(planPath) as PlannedDemand[], asOf),
+      }),
+    };
+  }
   process.stdout.write(JSON.stringify(output, null, 2) + "\n");
 } catch (error) {
   process.stderr.write("Erro: " + (error instanceof Error ? error.message : String(error)) + "\n");

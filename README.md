@@ -86,6 +86,17 @@ A função pura `productExpiryRiskReport(pantry, asOf, windowDays)`, em `src/pro
 
 O relatório também está disponível na CLI quando `--as-of` é informado, no campo JSON `productRisk`. A opção `--window` define a mesma janela para os relatórios de vencimento e risco por produto.
 
+Para exportar apenas a agregação, sem IDs de lote, movimentações ou
+alocações, use `--product-risk-only`. A saída JSON passa a ser o próprio
+objeto `productRisk` e ainda contém os nomes dos produtos. O cenário é
+validado e não é alterado. A opção exige `--as-of`, aceita `--window`
+e não pode ser combinada com `--restock` ou `--plan`.
+
+```bash
+node dist/cli.js examples/scenario.json --as-of=2026-11-08 --product-risk-only
+```
+
+
 Todos os arquivos JSON da CLI (cenário, regras e demandas) devem ser arquivos regulares UTF-8 de até 5 MiB. Entradas inválidas ou acima do limite terminam com código 2 e sem relatório parcial.
 
 ## Documentação de desenvolvimento
