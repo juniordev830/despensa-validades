@@ -101,3 +101,16 @@ test("rejects malformed pantry states before modifying lot records", () => {
     id: "a", product: "Arroz", expiresOn: "2027-01-01", quantity: 1
   }), /Despensa invalida/);
 });
+
+test("registers only the validated lot fields without mutating the input", () => {
+  const input = Object.freeze({
+    id: "  novo  ", product: "  Arroz  ", expiresOn: "2026-12-01", quantity: 3,
+    internalNote: "Anotação fictícia",
+  });
+  const expected = { id: "novo", product: "Arroz", expiresOn: "2026-12-01", quantity: 3 };
+  const pantry = registerLot(emptyPantry(), input);
+  assert.deepEqual(pantry.lots, [expected]);
+  assert.deepEqual(report(pantry).lots, [expected]);
+  assert.equal(input.id, "  novo  ");
+  assert.equal(input.internalNote, "Anotação fictícia");
+});
