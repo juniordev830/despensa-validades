@@ -111,3 +111,34 @@ test("CLI omits unsupported lot metadata in inventory and expiry reports", t => 
   assert.equal(output.productRisk.totalAtRiskUnits, 3);
   assert.equal(fs.readFileSync(file, "utf8"), input);
 });
+
+test("CLI locates the invalid movement and rebuilds after the input is corrected", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-movement-row-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const scenario = { lots: [
+    { id: "lote-a", product: "Arroz", expiresOn: "2026-11-08", quantity: 4 },
+  ], movements: [{ kind: "discarded", product: "Arroz", quantity: 1 }, null] };
+  for (const [invalidRecord, reason] of [
+    [null, /Movimento 2: esperado um objeto/],
+    [{ kind: "discarded", product: "Arroz", quantity: 4 }, /Movimento 2: Estoque insuficiente/],
+  ]) {
+    scenario.movements[1] = invalidRecord;
+    const input = JSON.stringify(scenario);
+    fs.writeFileSync(file, input);
+    const invalid = run(file);
+    assert.equal(invalid.status, 2, invalid.stderr);
+    assert.equal(invalid.stdout, "");
+    assert.match(invalid.stderr, reason);
+    assert.equal(fs.readFileSync(file, "utf8"), input);
+  }
+  scenario.movements[1] = { kind: "discarded", product: "Arroz", quantity: 2 };
+  const input = JSON.stringify(scenario);
+  fs.writeFileSync(file, input);
+  const corrected = run(file);
+  assert.equal(corrected.status, 0, corrected.stderr);
+  const report = JSON.parse(corrected.stdout);
+  assert.equal(report.units, 1);
+  assert.deepEqual(report.movements.map(m => m.quantity), [1, 2]);
+  assert.equal(fs.readFileSync(file, "utf8"), input);
+});

@@ -109,8 +109,17 @@ try {
   }
   let pantry = emptyPantry();
   for (const lot of scenario.lots) pantry = registerLot(pantry, lot);
-  for (const item of scenario.movements) {
-    pantry = moveStock(pantry, item.product, item.quantity, item.kind, item.date);
+  for (const [index, item] of scenario.movements.entries()) {
+    const label = "Movimento " + (index + 1) + ": ";
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error(label + "esperado um objeto");
+    }
+    try {
+      pantry = moveStock(pantry, item.product, item.quantity, item.kind, item.date);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      throw new Error(label + error.message, { cause: error });
+    }
   }
   let output: unknown;
   if (asOf === undefined) {
