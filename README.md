@@ -48,6 +48,17 @@ node dist/cli.js examples/scenario.json --as-of=2026-11-08 --window=14
 
 As datas são comparadas como dias civis em UTC, sem depender do fuso horário da máquina. A janela é um inteiro de 0 a 3650 dias. Os relatórios não substituem a inspeção física dos alimentos nem determinam se um produto está próprio para consumo.
 
+Para exportar somente as validades por lote e seus totais, sem incluir o
+histórico de movimentações, use:
+
+```bash
+node dist/cli.js examples/scenario.json --as-of=2026-11-08 --window=14 --expiry-only
+```
+
+A saída é o mesmo objeto `expiry` do relatório completo. A opção exige
+`--as-of` e não pode ser combinada com `--product-risk-only`, `--restock`
+ou `--plan`. Ela não altera o arquivo de entrada.
+
 ## Planejamento de reposicao por estoque util
 
 O comando pode sugerir quanto comprar por produto a partir de um estoque minimo e de um objetivo definido manualmente. Lotes vencidos ou zerados **nao contam** como estoque disponivel; produtos que vencem exatamente na data da consulta ainda contam.

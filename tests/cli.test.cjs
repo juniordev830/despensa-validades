@@ -142,3 +142,37 @@ test("CLI locates the invalid movement and rebuilds after the input is corrected
   assert.deepEqual(report.movements.map(m => m.quantity), [1, 2]);
   assert.equal(fs.readFileSync(file, "utf8"), input);
 });
+
+
+test("CLI exports only the lot-level expiry report on request", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-expiry-only-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const input = JSON.stringify({ lots: [
+    { id: "a", product: "Arroz", expiresOn: "2026-11-07", quantity: 2 },
+    { id: "b", product: "Arroz", expiresOn: "2026-11-08", quantity: 3 },
+    { id: "c", product: "Feijão", expiresOn: "2026-11-09", quantity: 4 }
+  ], movements: [{ product: "Arroz", quantity: 1, kind: "discarded" }] });
+  fs.writeFileSync(file, input);
+  const date = "--as-of=2026-11-08";
+  const full = run(file, date, "--window=0");
+  const expiry = run(file, date, "--window=0", "--expiry-only");
+  assert.equal(full.status, 0, full.stderr);
+  assert.equal(expiry.status, 0, expiry.stderr);
+  const actual = JSON.parse(expiry.stdout);
+  assert.deepEqual(actual, JSON.parse(full.stdout).expiry);
+  assert.deepEqual(actual.unitsByStatus, { expired: 1, due_soon: 3, fresh: 4 });
+  assert.equal(fs.readFileSync(file, "utf8"), input);
+  for (const [flags, message] of [
+    [[], /Informe --as-of/],
+    [[date, "--expiry-only"], /duplicada/],
+    [[date, "--product-risk-only"], /incompatíveis/],
+    [[date, "--restock=regras.json"], /incompatível/],
+    [[date, "--plan=demandas.json"], /incompatível/],
+  ]) {
+    const rejected = run(file, "--expiry-only", ...flags);
+    assert.equal(rejected.status, 2);
+    assert.equal(rejected.stdout, "");
+    assert.match(rejected.stderr, message);
+  }
+});
