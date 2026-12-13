@@ -102,6 +102,19 @@ O relatorio `consumptionPlan` informa alocacoes por lote, demanda atendida,
 faltas e saldos simulados. O estoque original permanece intacto. O limite
 e de 1.000 demandas por execucao e 1.000.000 de unidades por demanda.
 
+Para exportar só a simulação, sem o histórico de movimentações ou os
+relatórios de vencimento, use:
+
+```bash
+node dist/cli.js examples/scenario.json --as-of=2026-11-08 \
+  --plan=examples/consumption-demands.json --plan-only
+```
+
+A saída é o mesmo objeto `consumptionPlan` do relatório completo, com os IDs
+de lote usados nas alocações. A opção exige `--as-of` e `--plan` e não pode ser
+combinada com `--window`, `--restock` ou outro modo de exportação exclusiva.
+Nenhum arquivo de entrada é alterado.
+
 **Importante:** trata-se de uma projecao local, sem reserva real de estoque,
 sem compras automaticas e sem previsao de demanda. A simulacao considera
 quantidades e datas explicitamente informadas; nao substitui controles de

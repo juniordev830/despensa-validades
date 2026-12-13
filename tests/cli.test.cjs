@@ -210,3 +210,34 @@ test("CLI rejects incomplete or conflicting replenishment-only options", () => {
     assert.match(result.stderr, message);
   }
 });
+
+test("CLI exports just the simulated consumption plan without changing the inputs", () => {
+  const file = path.join(__dirname, "../examples/scenario.json");
+  const demands = path.join(__dirname, "../examples/consumption-demands.json");
+  const originals = [file, demands].map(input => fs.readFileSync(input));
+  const date = "--as-of=2026-11-08";
+  const plan = "--plan=" + demands;
+  const full = run(file, date, plan);
+  const focused = run(file, "--plan-only", date, plan);
+  assert.equal(full.status, 0, full.stderr);
+  assert.equal(focused.status, 0, focused.stderr);
+  assert.deepEqual(JSON.parse(focused.stdout), JSON.parse(full.stdout).consumptionPlan);
+  assert.doesNotMatch(focused.stdout, /"movements"|"expiry"|"productRisk"|"restock"/);
+  assert.deepEqual([file, demands].map(input => fs.readFileSync(input)), originals);
+
+  for (const [flags, message] of [
+    [[], /Informe --as-of/],
+    [[date], /Informe --plan/],
+    [[date, plan, "--window=0"], /incompatível/],
+    [[date, plan, "--restock=regras.json"], /incompatível/],
+    [[date, plan, "--expiry-only"], /incompatível/],
+    [[date, plan, "--product-risk-only"], /incompatível/],
+    [[date, plan, "--restock-only"], /incompatível/],
+    [[date, plan, "--plan-only"], /duplicada/],
+  ]) {
+    const rejected = run(file, "--plan-only", ...flags);
+    assert.equal(rejected.status, 2);
+    assert.equal(rejected.stdout, "");
+    assert.match(rejected.stderr, message);
+  }
+});
