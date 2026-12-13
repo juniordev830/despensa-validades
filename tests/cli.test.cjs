@@ -176,3 +176,37 @@ test("CLI exports only the lot-level expiry report on request", t => {
     assert.match(rejected.stderr, message);
   }
 });
+
+test("CLI exports only the replenishment suggestions when requested", () => {
+  const file = path.join(__dirname, "../examples/scenario.json");
+  const rules = path.join(__dirname, "../examples/restock-rules.json");
+  const original = fs.readFileSync(file, "utf8");
+  const flags = ["--as-of=2026-11-08", "--restock=" + rules];
+  const full = run(file, ...flags);
+  const focused = run(file, "--restock-only", ...flags);
+  assert.equal(full.status, 0, full.stderr);
+  assert.equal(focused.status, 0, focused.stderr);
+  assert.deepEqual(JSON.parse(focused.stdout), JSON.parse(full.stdout).restock);
+  assert.doesNotMatch(focused.stdout, /"lots"|"movements"|"expiry"|"productRisk"/);
+  assert.equal(fs.readFileSync(file, "utf8"), original);
+});
+
+test("CLI rejects incomplete or conflicting replenishment-only options", () => {
+  const file = path.join(__dirname, "../examples/scenario.json");
+  const date = "--as-of=2026-11-08";
+  const rules = "--restock=" + path.join(__dirname, "../examples/restock-rules.json");
+  for (const [flags, message] of [
+    [[rules], /Informe --as-of/],
+    [[date], /Informe --restock/],
+    [[date, rules, "--window=1"], /incompatível/],
+    [[date, rules, "--expiry-only"], /incompatível/],
+    [[date, rules, "--product-risk-only"], /incompatível/],
+    [[date, rules, "--plan=demandas.json"], /incompatível/],
+    [[date, rules, "--restock-only"], /duplicada/],
+  ]) {
+    const result = run(file, "--restock-only", ...flags);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, message);
+  }
+});
