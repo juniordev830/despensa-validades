@@ -68,13 +68,18 @@ export function registerLot(pantry: Pantry, lot: Lot): Pantry {
   };
 }
 
+/** Keep collation order, but break equivalent spellings by their exact ID. */
+export function compareLotIds(a: string, b: string): number {
+  return a.localeCompare(b) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
 export function byExpiry(pantry: Pantry): Lot[] {
   return pantry.lots.filter(lot => lot.quantity > 0)
     .map(lot => ({ ...lot }))
     .sort((a, b) =>
       a.expiresOn.localeCompare(b.expiresOn) ||
       a.product.localeCompare(b.product) ||
-      a.id.localeCompare(b.id));
+      compareLotIds(a.id, b.id));
 }
 
 export function moveStock(
@@ -92,7 +97,7 @@ export function moveStock(
   const eligible = pantry.lots.filter(lot =>
     lot.product === normalizedProduct && lot.quantity > 0 &&
     (kind !== "consumed" || date === undefined || lot.expiresOn >= date))
-    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || compareLotIds(a.id, b.id));
   const available = eligible.reduce((sum, lot) => sum + lot.quantity, 0);
   if (available < quantity) {
     const detail = kind === "consumed" && date !== undefined ? " na data " + date : "";
