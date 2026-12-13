@@ -71,6 +71,18 @@ node dist/cli.js examples/scenario.json --as-of=2026-11-08 --restock=examples/re
 O arquivo de regras e uma lista JSON com `product`, `minimumUnits` e `targetUnits`. Se o estoque utilizavel ficar abaixo do minimo, o relatorio `restock` calcula a quantidade necessaria para chegar ao alvo, sem modificar lotes. Nao ha compras automatizadas, consulta a precos ou garantia de qualidade dos alimentos. Os testes automatizados cobrem expiracao, limiares, dados invalidos e imutabilidade.
 
 
+Para exportar só o relatório de reposição, sem os lotes e as movimentações:
+
+```bash
+node dist/cli.js examples/scenario.json --as-of=2026-11-08 \
+  --restock=examples/restock-rules.json --restock-only
+```
+
+A saída é o próprio objeto `restock` do relatório completo. A opção exige
+`--as-of` e `--restock` e não pode ser combinada com `--window`, `--expiry-only`,
+`--product-risk-only` ou `--plan`. Os arquivos de entrada permanecem intactos.
+
+
 ## Simulacao de consumo por data (FEFO)
 
 O planejador `planConsumption(pantry, demands, asOf)` projeta o uso futuro de
