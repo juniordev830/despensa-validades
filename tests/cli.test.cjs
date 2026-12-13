@@ -241,3 +241,26 @@ test("CLI exports just the simulated consumption plan without changing the input
     assert.match(rejected.stderr, message);
   }
 });
+
+
+test("CLI rejects product names with control characters in consumption and restock inputs", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-product-name-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scenario = path.join(__dirname, "../examples/scenario.json");
+  const input = path.join(dir, "input.json");
+  const date = "--as-of=2026-11-08";
+  for (const product of ["\tArroz", "Arroz\n", "Ar\u0000roz", "Arroz\u007f"]) {
+    for (const [kind, data, error] of [
+      ["plan", { product, date: "2026-11-09", units: 1 }, /Demanda invalida na posicao 1/],
+      ["restock", { product, minimumUnits: 1, targetUnits: 2 }, /Produto de reposicao invalido/],
+    ]) {
+      const original = JSON.stringify([data]);
+      fs.writeFileSync(input, original);
+      const result = run(scenario, date, "--" + kind + "=" + input, "--" + kind + "-only");
+      assert.equal(result.status, 2, result.stderr);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, error);
+      assert.equal(fs.readFileSync(input, "utf8"), original);
+    }
+  }
+});

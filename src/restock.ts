@@ -1,4 +1,4 @@
-import { Pantry } from "./pantry";
+import { isValidName, Pantry } from "./pantry";
 import { expiryReport } from "./expiry";
 
 export interface RestockRule {
@@ -43,8 +43,7 @@ export function restockReport(pantry: Pantry, rules: RestockRule[], asOf: string
 
   const suggestions = rules.map(rule => {
     if (!rule || typeof rule !== "object" ||
-        typeof rule.product !== "string" || !rule.product.trim() ||
-        rule.product.length > 120) {
+        !isValidName(rule.product)) {
       throw new Error("Produto de reposicao invalido");
     }
     const product = rule.product.trim();

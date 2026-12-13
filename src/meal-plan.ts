@@ -1,4 +1,4 @@
-import { Lot, Pantry } from "./pantry";
+import { isValidName, Lot, Pantry } from "./pantry";
 
 export interface PlannedDemand {
   product: string;
@@ -66,8 +66,7 @@ export function planConsumption(pantry: Pantry, demands: PlannedDemand[], asOf: 
   }
 
   const ordered = demands.map((demand, index) => {
-    if (!demand || typeof demand.product !== "string" ||
-        demand.product.trim().length === 0 || demand.product.length > 120 ||
+    if (!demand || !isValidName(demand.product) ||
         !Number.isSafeInteger(demand.units) ||
         demand.units < 1 || demand.units > MAX_UNITS) {
       throw new Error("Demanda invalida na posicao " + (index + 1));
