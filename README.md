@@ -7,7 +7,10 @@ MVP em **TypeScript** para controlar lotes de alimentos e evitar desperdício, p
 ## Funcionalidades implementadas
 
 - Cadastro validado de lotes com produto, quantidade inteira e validade ISO.
-- Ordenação por data de vencimento e ID para desempate.
+- Ordenação por data de vencimento e ID para desempate. Quando dois IDs
+  distintos têm a mesma ordem para a comparação linguística (como acentos
+  em formas Unicode diferentes), prevalece a ordem dos valores exatos,
+  independentemente da ordem de cadastro.
 - Consumo e descarte de estoque por produto, sem permitir saldo negativo.
 - Retirada automática dos lotes que vencem primeiro; movimentações mantêm os IDs e quantidades atendidos.
 - Estado imutável e relatório em JSON para inspeção e futura interface.

@@ -1,4 +1,4 @@
-import { isValidName, Lot, Pantry } from "./pantry";
+import { compareLotIds, isValidName, Lot, Pantry } from "./pantry";
 
 export interface PlannedDemand {
   product: string;
@@ -89,7 +89,7 @@ export function planConsumption(pantry: Pantry, demands: PlannedDemand[], asOf: 
     return { ...lot };
   });
   const sorted = remaining.slice().sort((a, b) =>
-    a.expiresOn.localeCompare(b.expiresOn) || a.id.localeCompare(b.id));
+    a.expiresOn.localeCompare(b.expiresOn) || compareLotIds(a.id, b.id));
 
   const stockByProduct = new Map<string, { lots: Lot[]; next: number }>();
   for (const lot of sorted) {

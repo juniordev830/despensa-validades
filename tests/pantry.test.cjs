@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { emptyPantry, registerLot, moveStock, byExpiry, report } = require("../dist/pantry.js");
 
+const { planConsumption } = require("../dist/meal-plan.js");
+
 const seed = () => {
   let p = emptyPantry();
   p = registerLot(p, { id: "later", product: "Arroz", expiresOn: "2027-04-01", quantity: 5 });
@@ -113,4 +115,26 @@ test("registers only the validated lot fields without mutating the input", () =>
   assert.deepEqual(report(pantry).lots, [expected]);
   assert.equal(input.id, "  novo  ");
   assert.equal(input.internalNote, "Anotação fictícia");
+});
+
+test("equivalent Unicode identifiers have a stable FEFO tie breaker", () => {
+  const composed = "caf\u00e9";
+  const decomposed = "cafe\u0301";
+  assert.equal(composed.localeCompare(decomposed), 0);
+  for (const ids of [[composed, decomposed], [decomposed, composed]]) {
+    const inventory = ids.reduce((state, id) => registerLot(state, {
+      id, product: "Café", expiresOn: "2026-12-01", quantity: 1,
+    }), emptyPantry());
+    const unchanged = JSON.stringify(inventory);
+    assert.deepEqual(byExpiry(inventory).map(lot => lot.id), [decomposed, composed]);
+    for (const kind of ["consumed", "discarded"]) {
+      const result = moveStock(inventory, "Café", 1, kind, "2026-11-30");
+      assert.equal(result.movements[0].allocations[0].lotId, decomposed);
+    }
+    const plan = planConsumption(inventory, [
+      { product: "Café", date: "2026-11-30", units: 1 },
+    ], "2026-11-30");
+    assert.equal(plan.demands[0].allocations[0].lotId, decomposed);
+    assert.equal(JSON.stringify(inventory), unchanged);
+  }
 });
