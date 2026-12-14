@@ -92,6 +92,11 @@ A saída é o próprio objeto `restock` do relatório completo. A opção exige
 `--as-of` e `--restock` e não pode ser combinada com `--window`, `--expiry-only`,
 `--product-risk-only` ou `--plan`. Os arquivos de entrada permanecem intactos.
 
+Para usar o relatório como lista de compras, combine `--restock-only` com
+`--only-orders`. Só aparecem produtos com quantidade de compra
+(`orderUnits`) maior que zero. O total e os campos do JSON não mudam,
+e nenhuma compra é feita pelo programa.
+
 
 ## Simulacao de consumo por data (FEFO)
 
