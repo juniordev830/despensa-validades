@@ -325,3 +325,35 @@ test("expiry-only can share one status without exposing other lot entries", t =>
   }
   assert.equal(fs.readFileSync(file, "utf8"), input);
 });
+
+test("restock-only can emit only positive purchase quantities", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-reorder-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scenario = path.join(dir, "scenario.json");
+  const rules = path.join(dir, "rules.json");
+  const data = JSON.stringify({ lots: [
+    { id: "1", product: "Arroz Fictício", expiresOn: "2027-01-08", quantity: 3 },
+  ], movements: [] });
+  fs.writeFileSync(scenario, data);
+  const policy = JSON.stringify([
+    { product: "Arroz Fictício", minimumUnits: 3, targetUnits: 8 },
+    { product: "Feijão Fictício", minimumUnits: 1, targetUnits: 4 },
+  ]);
+  fs.writeFileSync(rules, policy);
+  const flags = ["--as-of=2027-01-01", "--restock=" + rules];
+  const focused = run(scenario, ...flags, "--restock-only", "--only-orders");
+  assert.equal(focused.status, 0, focused.stderr);
+  const result = JSON.parse(focused.stdout);
+  assert.deepEqual(result.suggestions.map(item => [item.product, item.orderUnits]), [["Feijão Fictício", 4]]);
+  assert.equal(result.totalOrderUnits, 4);
+  assert.equal(JSON.parse(run(scenario, ...flags, "--restock-only").stdout).suggestions.length, 2);
+
+  for (const extra of [["--only-orders"], ["--only-orders", "--only-orders"]]) {
+    const invalid = run(scenario, ...flags, ...extra);
+    assert.equal(invalid.status, 2);
+    assert.equal(invalid.stdout, "");
+    assert.match(invalid.stderr, /exige --restock-only|duplicada/);
+  }
+  assert.equal(fs.readFileSync(scenario, "utf8"), data);
+  assert.equal(fs.readFileSync(rules, "utf8"), policy);
+});
