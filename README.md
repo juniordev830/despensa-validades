@@ -29,7 +29,9 @@ O arquivo `examples/scenario.json` cadastra dois lotes de arroz e um de feijão;
 
 Cada lote usa só `id`, `product`, `expiresOn` e `quantity`. Campos extras no
 arquivo não são copiados para o estoque ou para os relatórios; o JSON de entrada
-permanece intacto. Veja a [especificação do lote](docs/specs/002-campos-de-lote.md).
+permanece intacto. Se um lote for inválido, a CLI indica sua posição na lista
+(`Lote 2:`, por exemplo), sem emitir relatório parcial. Veja a
+[especificação do lote](docs/specs/002-campos-de-lote.md).
 
 ## Testes
 

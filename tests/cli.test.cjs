@@ -112,6 +112,34 @@ test("CLI omits unsupported lot metadata in inventory and expiry reports", t => 
   assert.equal(fs.readFileSync(file, "utf8"), input);
 });
 
+test("CLI locates the invalid lot without emitting a partial report", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-lot-row-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const validLot = { id: "lote-a", product: "Arroz", expiresOn: "2026-11-08", quantity: 4 };
+  for (const [invalidLot, reason] of [
+    [null, /Lote 2: Lote invalido/],
+    [{ ...validLot, id: "lote-b", expiresOn: "2026-02-30" }, /Lote 2: Validade invalida/],
+    [{ ...validLot, id: " lote-a " }, /Lote 2: Lote duplicado/],
+  ]) {
+    const input = JSON.stringify({ lots: [validLot, invalidLot], movements: [] });
+    fs.writeFileSync(file, input);
+    const result = run(file);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, reason);
+    assert.equal(fs.readFileSync(file, "utf8"), input);
+  }
+  const repaired = JSON.stringify({
+    lots: [validLot, { ...validLot, id: "lote-b" }], movements: [],
+  });
+  fs.writeFileSync(file, repaired);
+  const result = run(file);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).units, 8);
+  assert.equal(fs.readFileSync(file, "utf8"), repaired);
+});
+
 test("CLI locates the invalid movement and rebuilds after the input is corrected", t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-movement-row-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -146,7 +146,14 @@ try {
     throw new Error("Esperados lotes e movimentos em listas");
   }
   let pantry = emptyPantry();
-  for (const lot of scenario.lots) pantry = registerLot(pantry, lot);
+  for (const [index, lot] of scenario.lots.entries()) {
+    try {
+      pantry = registerLot(pantry, lot);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      throw new Error("Lote " + (index + 1) + ": " + error.message, { cause: error });
+    }
+  }
   for (const [index, item] of scenario.movements.entries()) {
     const label = "Movimento " + (index + 1) + ": ";
     if (!item || typeof item !== "object" || Array.isArray(item)) {
