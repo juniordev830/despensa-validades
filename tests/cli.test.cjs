@@ -292,3 +292,36 @@ test("CLI rejects product names with control characters in consumption and resto
     }
   }
 });
+
+test("expiry-only can share one status without exposing other lot entries", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-expiry-status-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const input = JSON.stringify({ lots: [
+    { id: "old", product: "Fictício A", expiresOn: "2026-12-29", quantity: 2 },
+    { id: "today", product: "Fictício B", expiresOn: "2026-12-30", quantity: 3 },
+    { id: "future", product: "Fictício C", expiresOn: "2026-12-31", quantity: 5 },
+  ], movements: [] });
+  fs.writeFileSync(file, input);
+  const date = "--as-of=2026-12-30";
+  const flags = [date, "--window=0", "--expiry-only"];
+  const result = run(file, ...flags, "--expiry-status=due_soon");
+  assert.equal(result.status, 0, result.stderr);
+  const selected = JSON.parse(result.stdout);
+  assert.deepEqual(selected.entries.map(item => item.id), ["today"]);
+  assert.deepEqual(selected.lotsByStatus, { expired: 0, due_soon: 1, fresh: 0 });
+  assert.deepEqual(selected.unitsByStatus, { expired: 0, due_soon: 3, fresh: 0 });
+  assert.equal(JSON.parse(run(file, ...flags).stdout).entries.length, 3);
+  assert.deepEqual(JSON.parse(run(file, date, "--expiry-only", "--expiry-status=fresh").stdout).entries, []);
+  for (const [args, message] of [
+    [[date, "--expiry-status=expired"], /exige --expiry-only/],
+    [[date, "--expiry-only", "--expiry-status=bad"], /expired, due_soon ou fresh/],
+    [[date, "--expiry-only", "--expiry-status=fresh", "--expiry-status=fresh"], /duplicada/],
+  ]) {
+    const failure = run(file, ...args);
+    assert.equal(failure.status, 2);
+    assert.equal(failure.stdout, "");
+    assert.match(failure.stderr, message);
+  }
+  assert.equal(fs.readFileSync(file, "utf8"), input);
+});

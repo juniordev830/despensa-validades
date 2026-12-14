@@ -60,6 +60,11 @@ histórico de movimentações, use:
 node dist/cli.js examples/scenario.json --as-of=2026-11-08 --window=14 --expiry-only
 ```
 
+Com `--expiry-only`, use `--expiry-status=expired` para exportar só vencidos,
+`due_soon` para a janela indicada ou `fresh` para depois da janela. O JSON mantém
+o formato do relatório; as contagens das situações não selecionadas ficam em
+zero. Os lotes não selecionados não aparecem.
+
 A saída é o mesmo objeto `expiry` do relatório completo. A opção exige
 `--as-of` e não pode ser combinada com `--product-risk-only`, `--restock`
 ou `--plan`. Ela não altera o arquivo de entrada.
