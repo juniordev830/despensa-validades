@@ -357,3 +357,32 @@ test("restock-only can emit only positive purchase quantities", t => {
   assert.equal(fs.readFileSync(scenario, "utf8"), data);
   assert.equal(fs.readFileSync(rules, "utf8"), policy);
 });
+
+test("CLI exports only simulated shortages without lot details", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-shortages-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scenario = path.join(__dirname, "../examples/scenario.json");
+  const demandFile = path.join(dir, "demand.json");
+  fs.writeFileSync(demandFile, JSON.stringify([
+    { product: "Arroz", date: "2026-11-10", units: 20 },
+    { product: "Feijao", date: "2026-11-09", units: 1 },
+  ]));
+  const originals = [scenario, demandFile].map(input => fs.readFileSync(input));
+  const flags = ["--as-of=2026-11-08", "--plan=" + demandFile, "--plan-only"];
+  const result = run(scenario, ...flags, "--shortages-only");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    asOf: "2026-11-08",
+    totalMissing: 13,
+    demands: [{ product: "Arroz", date: "2026-11-10", missing: 13 }],
+  });
+  assert.deepEqual([scenario, demandFile].map(input => fs.readFileSync(input)), originals);
+  const covered = path.join(__dirname, "../examples/consumption-demands.json");
+  const empty = run(scenario, flags[0], "--plan=" + covered, "--plan-only", "--shortages-only");
+  assert.equal(empty.status, 0, empty.stderr);
+  assert.deepEqual(JSON.parse(empty.stdout), { asOf: "2026-11-08", totalMissing: 0, demands: [] });
+  const invalid = run(scenario, ...flags.slice(0, 2), "--shortages-only");
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /exige --plan-only/);
+});

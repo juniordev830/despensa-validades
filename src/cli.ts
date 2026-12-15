@@ -51,6 +51,7 @@ interface Options {
   restockOnly: boolean;
   onlyOrders: boolean;
   planOnly: boolean;
+  shortagesOnly: boolean;
 }
 
 function parseOptions(flags: string[]): Options {
@@ -64,6 +65,7 @@ function parseOptions(flags: string[]): Options {
   let restockOnly = false;
   let onlyOrders = false;
   let planOnly = false;
+  let shortagesOnly = false;
   for (const flag of flags) {
     if (flag.startsWith("--as-of=")) {
       if (asOf !== undefined) throw new Error("Opcao --as-of duplicada");
@@ -100,6 +102,9 @@ function parseOptions(flags: string[]): Options {
     } else if (flag === "--only-orders") {
       if (onlyOrders) throw new Error("Opção --only-orders duplicada");
       onlyOrders = true;
+    } else if (flag === "--shortages-only") {
+      if (shortagesOnly) throw new Error("Opção --shortages-only duplicada");
+      shortagesOnly = true;
     } else if (flag === "--plan-only") {
       if (planOnly) throw new Error("Opção --plan-only duplicada");
       planOnly = true;
@@ -116,6 +121,7 @@ function parseOptions(flags: string[]): Options {
   if (planPath !== undefined && asOf === undefined) {
     throw new Error("Informe --as-of junto com --plan");
   }
+  if (shortagesOnly && !planOnly) throw new Error("--shortages-only exige --plan-only");
   if (planOnly) {
     if (asOf === undefined) throw new Error("Informe --as-of junto com --plan-only");
     if (planPath === undefined) throw new Error("Informe --plan junto com --plan-only");
@@ -149,14 +155,14 @@ function parseOptions(flags: string[]): Options {
   if (expiryOnly && (restockPath !== undefined || planPath !== undefined)) {
     throw new Error("--expiry-only é incompatível com --restock e --plan");
   }
-  return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, expiryStatus, restockOnly, onlyOrders, planOnly };
+  return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, expiryStatus, restockOnly, onlyOrders, planOnly, shortagesOnly };
 }
 
 try {
   if (process.argv.length < 3 || process.argv.length > 7) {
-    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--only-orders]");
+    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--only-orders] [--shortages-only]");
   }
-  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, expiryStatus, restockOnly, onlyOrders, planOnly } = parseOptions(process.argv.slice(3));
+  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, expiryStatus, restockOnly, onlyOrders, planOnly, shortagesOnly } = parseOptions(process.argv.slice(3));
   const raw = readJson(process.argv[2]);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Cenario invalido");
   const scenario = raw as Scenario;
@@ -193,7 +199,13 @@ try {
       ...restock, suggestions: restock.suggestions.filter(item => item.orderUnits > 0),
     } : restock;
   } else if (planOnly && planPath !== undefined) {
-    output = planConsumption(pantry, readJson(planPath) as PlannedDemand[], asOf);
+    const plan = planConsumption(pantry, readJson(planPath) as PlannedDemand[], asOf);
+    output = shortagesOnly ? {
+      asOf: plan.asOf,
+      totalMissing: plan.totalMissing,
+      demands: plan.demands.filter(demand => demand.missing > 0)
+        .map(({ product, date, missing }) => ({ product, date, missing })),
+    } : plan;
   } else {
     const expiry = expiryReport(pantry, asOf, windowDays ?? 7);
     if (expiryOnly) {

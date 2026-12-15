@@ -130,6 +130,12 @@ de lote usados nas alocações. A opção exige `--as-of` e `--plan` e não pode
 combinada com `--window`, `--restock` ou outro modo de exportação exclusiva.
 Nenhum arquivo de entrada é alterado.
 
+Acrescente `--shortages-only` ao `--plan-only` para obter apenas
+`asOf`, `totalMissing` e as demandas com falta, cada uma com produto, data e
+unidades faltantes. A lista segue a ordem da simulação e não contém
+identificadores de lote, alocações nem saldos. Sem faltas, a lista é vazia
+e o total é zero.
+
 **Importante:** trata-se de uma projecao local, sem reserva real de estoque,
 sem compras automaticas e sem previsao de demanda. A simulacao considera
 quantidades e datas explicitamente informadas; nao substitui controles de
