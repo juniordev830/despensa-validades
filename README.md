@@ -116,6 +116,9 @@ O JSON de demandas contem objetos `{"product":"Arroz","date":"2026-11-09","units
 O relatorio `consumptionPlan` informa alocacoes por lote, demanda atendida,
 faltas e saldos simulados. O estoque original permanece intacto. O limite
 e de 1.000 demandas por execucao e 1.000.000 de unidades por demanda.
+Ao usar a função diretamente, monte os lotes com `registerLot`: o simulador
+rejeita lotes com produto ou identificador vazio, inválido ou com espaços
+nas extremidades, evitando falsas faltas por divergência no nome do produto.
 
 Para exportar só a simulação, sem o histórico de movimentações ou os
 relatórios de vencimento, use:
