@@ -69,6 +69,16 @@ A saída é o mesmo objeto `expiry` do relatório completo. A opção exige
 `--as-of` e não pode ser combinada com `--product-risk-only`, `--restock`
 ou `--plan`. Ela não altera o arquivo de entrada.
 
+Para compartilhar apenas totais de lotes e unidades, sem nomes de produtos
+nem identificadores de lotes, use `--counts-only` com `--expiry-only`.
+A data de referência e a janela continuam no JSON, e `--expiry-status`
+pode restringir a contagem a uma situação:
+
+```bash
+node dist/cli.js examples/scenario.json --as-of=2026-11-08 --window=14 \
+  --expiry-only --expiry-status=fresh --counts-only
+```
+
 ## Planejamento de reposicao por estoque util
 
 O comando pode sugerir quanto comprar por produto a partir de um estoque minimo e de um objetivo definido manualmente. Lotes vencidos ou zerados **nao contam** como estoque disponivel; produtos que vencem exatamente na data da consulta ainda contam.
