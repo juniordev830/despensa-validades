@@ -138,3 +138,17 @@ test("equivalent Unicode identifiers have a stable FEFO tie breaker", () => {
     assert.equal(JSON.stringify(inventory), unchanged);
   }
 });
+
+test("rejects incomplete Unicode in lot and movement names while preserving valid emoji", () => {
+  const original = registerLot(emptyPantry(),
+    { id: "lote 🚲", product: "Açaí 🚲", expiresOn: "2026-12-01", quantity: 3 });
+  const snapshot = JSON.stringify(original);
+  const lot = { id: "extra", product: "Arroz", expiresOn: "2026-12-01", quantity: 1 };
+  assert.throws(() => registerLot(original, { ...lot, id: "lote\uD800" }), /ID do lote/);
+  assert.throws(() => registerLot(original, { ...lot, product: "Arroz\uDFFF" }), /Produto/);
+  assert.throws(() => moveStock(original, "Açaí\uD800", 1, "consumed"), /Unicode/);
+  const moved = moveStock(original, "Açaí 🚲", 1, "consumed");
+  assert.equal(moved.lots[0].quantity, 2);
+  assert.equal(moved.movements[0].allocations[0].lotId, "lote 🚲");
+  assert.equal(JSON.stringify(original), snapshot);
+});

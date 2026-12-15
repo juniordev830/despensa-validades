@@ -36,12 +36,13 @@ function requireQuantity(value: number): void {
 /** The same product and lot names are accepted in stock, planning and reports. */
 export function isValidName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 &&
-    value.length <= 120 && !/[\u0000-\u001F\u007F]/.test(value);
+    value.length <= 120 && !/[\u0000-\u001F\u007F]/.test(value) &&
+    !/[\uD800-\uDFFF]/u.test(value);
 }
 
 function validName(value: string, label: string): void {
   if (!isValidName(value)) {
-    throw new Error(label + " obrigatorio, ate 120 caracteres e sem controles");
+    throw new Error(label + " obrigatorio, ate 120 caracteres e sem controles ou Unicode incompleto");
   }
 }
 
