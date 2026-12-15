@@ -79,8 +79,8 @@ export function planConsumption(pantry: Pantry, demands: PlannedDemand[], asOf: 
   const lotIds = new Set<string>();
   const remaining = pantry.lots.map(lot => {
     if (!lot || !Number.isSafeInteger(lot.quantity) || lot.quantity < 0 ||
-        lot.quantity > MAX_UNITS || typeof lot.product !== "string" ||
-        typeof lot.id !== "string") {
+        lot.quantity > MAX_UNITS || !isValidName(lot.product) ||
+        lot.product !== lot.product.trim() || !isValidName(lot.id) || lot.id !== lot.id.trim()) {
       throw new Error("Lote de estoque invalido");
     }
     if (lotIds.has(lot.id)) throw new Error("Lote duplicado: " + lot.id);

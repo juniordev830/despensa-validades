@@ -195,3 +195,17 @@ test("tracks each product independently as lots expire or run out", () => {
   assert.deepEqual(plan.remainingLots.map(lot => lot.quantity), [1, 0, 0]);
   assert.deepEqual(source.lots.map(lot => lot.quantity), [2, 3, 5]);
 });
+
+test("rejects untrimmed lot names instead of silently reporting a shortage", () => {
+  const demand = [{ product: "  Arroz  ", date: "2026-11-08", units: 5 }];
+  for (const patch of [{ product: " Arroz " }, { id: " rice-later " }, { product: " " }]) {
+    const pantry = sample();
+    Object.assign(pantry.lots[0], patch);
+    const before = JSON.stringify(pantry);
+    assert.throws(() => planConsumption(pantry, demand, "2026-11-08"), /Lote de estoque invalido/);
+    assert.equal(JSON.stringify(pantry), before);
+  }
+  const valid = sample();
+  valid.lots[0].quantity = 0;
+  assert.equal(planConsumption(valid, demand, "2026-11-08").totalAllocated, 4);
+});
