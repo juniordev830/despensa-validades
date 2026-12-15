@@ -47,6 +47,7 @@ interface Options {
   planPath?: string;
   productRiskOnly: boolean;
   expiryOnly: boolean;
+  countsOnly: boolean;
   expiryStatus?: ExpiryStatus;
   restockOnly: boolean;
   onlyOrders: boolean;
@@ -61,6 +62,7 @@ function parseOptions(flags: string[]): Options {
   let planPath: string | undefined;
   let productRiskOnly = false;
   let expiryOnly = false;
+  let countsOnly = false;
   let expiryStatus: ExpiryStatus | undefined;
   let restockOnly = false;
   let onlyOrders = false;
@@ -89,6 +91,9 @@ function parseOptions(flags: string[]): Options {
     } else if (flag === "--expiry-only") {
       if (expiryOnly) throw new Error("Opção --expiry-only duplicada");
       expiryOnly = true;
+    } else if (flag === "--counts-only") {
+      if (countsOnly) throw new Error("Opção --counts-only duplicada");
+      countsOnly = true;
     } else if (flag.startsWith("--expiry-status=")) {
       if (expiryStatus !== undefined) throw new Error("Opção --expiry-status duplicada");
       const status = flag.slice("--expiry-status=".length);
@@ -143,6 +148,7 @@ function parseOptions(flags: string[]): Options {
   if (productRiskOnly && (restockPath !== undefined || planPath !== undefined)) {
     throw new Error("Opcao --product-risk-only nao pode ser usada com --restock ou --plan");
   }
+  if (countsOnly && !expiryOnly) throw new Error("--counts-only exige --expiry-only");
   if (expiryStatus !== undefined && !expiryOnly) {
     throw new Error("--expiry-status exige --expiry-only");
   }
@@ -155,14 +161,14 @@ function parseOptions(flags: string[]): Options {
   if (expiryOnly && (restockPath !== undefined || planPath !== undefined)) {
     throw new Error("--expiry-only é incompatível com --restock e --plan");
   }
-  return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, expiryStatus, restockOnly, onlyOrders, planOnly, shortagesOnly };
+  return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, restockOnly, onlyOrders, planOnly, shortagesOnly };
 }
 
 try {
-  if (process.argv.length < 3 || process.argv.length > 7) {
-    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--only-orders] [--shortages-only]");
+  if (process.argv.length < 3 || process.argv.length > 8) {
+    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--counts-only] [--only-orders] [--shortages-only]");
   }
-  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, expiryStatus, restockOnly, onlyOrders, planOnly, shortagesOnly } = parseOptions(process.argv.slice(3));
+  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, restockOnly, onlyOrders, planOnly, shortagesOnly } = parseOptions(process.argv.slice(3));
   const raw = readJson(process.argv[2]);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Cenario invalido");
   const scenario = raw as Scenario;
@@ -209,12 +215,14 @@ try {
   } else {
     const expiry = expiryReport(pantry, asOf, windowDays ?? 7);
     if (expiryOnly) {
-      output = expiryStatus === undefined ? expiry : {
+      const filtered = expiryStatus === undefined ? expiry : {
         ...expiry,
         entries: expiry.entries.filter(lot => lot.status === expiryStatus),
         lotsByStatus: { expired: 0, due_soon: 0, fresh: 0, [expiryStatus]: expiry.lotsByStatus[expiryStatus] },
         unitsByStatus: { expired: 0, due_soon: 0, fresh: 0, [expiryStatus]: expiry.unitsByStatus[expiryStatus] },
       };
+      const { entries: _entries, ...totals } = filtered;
+      output = countsOnly ? totals : filtered;
     } else {
       const productRisk = summarizeProductExpiryRisk(expiry);
       output = productRiskOnly ? productRisk : {

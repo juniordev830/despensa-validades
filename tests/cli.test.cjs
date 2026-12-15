@@ -386,3 +386,23 @@ test("CLI exports only simulated shortages without lot details", t => {
   assert.equal(invalid.stdout, "");
   assert.match(invalid.stderr, /exige --plan-only/);
 });
+
+test("CLI exports expiry counts without identifying lots or products", () => {
+  const file = path.join(__dirname, "../examples/scenario.json");
+  const flags = ["--as-of=2026-11-08", "--expiry-only", "--expiry-status=fresh"];
+  const full = run(file, ...flags);
+  assert.equal(full.status, 0, full.stderr);
+  const { entries, ...expected } = JSON.parse(full.stdout);
+  assert.ok(entries.length > 0);
+  const result = run(file, ...flags, "--counts-only");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), expected);
+  assert.doesNotMatch(result.stdout, /arroz|feij/i);
+
+  for (const invalid of [["--as-of=2026-11-08", "--counts-only"], [...flags, "--counts-only", "--counts-only"]]) {
+    const failure = run(file, ...invalid);
+    assert.equal(failure.status, 2);
+    assert.equal(failure.stdout, "");
+    assert.match(failure.stderr, /--counts-only/);
+  }
+});
