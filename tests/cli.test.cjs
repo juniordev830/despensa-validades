@@ -406,3 +406,36 @@ test("CLI exports expiry counts without identifying lots or products", () => {
     assert.match(failure.stderr, /--counts-only/);
   }
 });
+
+test("CLI expiry product filter composes with status and anonymous counts", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-expiry-product-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const source = JSON.stringify({ lots: [
+    { id: "a", product: "Café", expiresOn: "2026-11-09", quantity: 2 },
+    { id: "b", product: "Café", expiresOn: "2026-11-10", quantity: 3 },
+    { id: "c", product: "Arroz", expiresOn: "2026-11-09", quantity: 9 },
+  ], movements: [] });
+  fs.writeFileSync(file, source);
+  const base = ["--as-of=2026-11-08", "--window=1", "--expiry-only"];
+  const report = run(file, ...base, "--expiry-product= Café ");
+  assert.equal(report.status, 0, report.stderr);
+  assert.deepEqual(JSON.parse(report.stdout).entries.map(lot => lot.id), ["a", "b"]);
+  const counts = run(file, ...base, "--expiry-product=Café", "--expiry-status=due_soon", "--counts-only");
+  assert.equal(counts.status, 0, counts.stderr);
+  assert.deepEqual(JSON.parse(counts.stdout), {
+    asOf: "2026-11-08", windowDays: 1,
+    lotsByStatus: { expired: 0, due_soon: 1, fresh: 0 },
+    unitsByStatus: { expired: 0, due_soon: 2, fresh: 0 },
+  });
+  const missing = run(file, ...base, "--expiry-product=café");
+  assert.equal(missing.status, 0, missing.stderr);
+  assert.deepEqual(JSON.parse(missing.stdout).entries, []);
+  for (const flags of [["--expiry-product=Café"], [...base, "--expiry-product= "],
+      [...base, "--expiry-product=Café", "--expiry-product=Arroz"]]) {
+    const error = run(file, ...flags);
+    assert.equal(error.status, 2);
+    assert.equal(error.stdout, "");
+  }
+  assert.equal(fs.readFileSync(file, "utf8"), source);
+});

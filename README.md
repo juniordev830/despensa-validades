@@ -60,6 +60,12 @@ histórico de movimentações, use:
 node dist/cli.js examples/scenario.json --as-of=2026-11-08 --window=14 --expiry-only
 ```
 
+Para consultar a validade de apenas um produto, combine `--expiry-only`
+com `--expiry-product=Arroz`. Use o nome exato cadastrado (incluindo letras
+maiúsculas e acentos); espaços nas pontas são ignorados. O filtro compõe com
+`--expiry-status` e `--counts-only`, e os totais refletem apenas os lotes
+selecionados. Se o produto não existir, a consulta retorna totais zerados.
+
 Com `--expiry-only`, use `--expiry-status=expired` para exportar só vencidos,
 `due_soon` para a janela indicada ou `fresh` para depois da janela. O JSON mantém
 o formato do relatório; as contagens das situações não selecionadas ficam em
