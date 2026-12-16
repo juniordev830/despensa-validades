@@ -15,6 +15,25 @@ MVP em **TypeScript** para controlar lotes de alimentos e evitar desperdício, p
 - Retirada automática dos lotes que vencem primeiro; movimentações mantêm os IDs e quantidades atendidos.
 - Estado imutável e relatório em JSON para inspeção e futura interface.
 
+## Arquitetura e fluxo dos dados
+
+```mermaid
+flowchart TD
+    file["Cenário JSON local"] --> cli["CLI: lê e valida a entrada"]
+    cli --> pantry["Domínio: cadastra lotes e aplica movimentos FEFO"]
+    pantry --> state["Estoque e histórico em memória"]
+    state --> reports["Modo escolhido: estoque, alertas, risco, reposição ou simulação"]
+    reports --> output["Terminal: relatório JSON"]
+    state --> check["Modo de validação: confirmação sem relatório"]
+```
+
+A [CLI](src/cli.ts) reconstrói o estoque do cenário em cada execução. As regras
+de [lotes e movimentos](src/pantry.ts) priorizam o vencimento mais próximo.
+Os módulos de [vencimento](src/expiry.ts), [risco por produto](src/product-risk.ts),
+[reposição](src/restock.ts) e [simulação de consumo](src/meal-plan.ts) usam esse
+estado para gerar o resultado do modo selecionado, sem gravar no arquivo de
+origem. Os modos de reposição e simulação recebem um JSON auxiliar.
+
 ## Executar
 
 Instale Node.js 22+ e execute os comandos a partir da raiz:
