@@ -10,6 +10,21 @@ function run(file, ...flags) {
   return spawnSync(process.execPath, [cli, file, ...flags], { encoding: "utf8", timeout: 10000 });
 }
 
+test("standalone help needs no scenario and distinguishes missing input", () => {
+  for (const flag of ["--help", "-h"]) {
+    const help = run(flag);
+    assert.equal(help.status, 0, help.stderr);
+    assert.equal(help.stderr, "");
+    for (const option of ["--validate-only", "--expiry-only", "--restock", "--plan"]) {
+      assert.ok(help.stdout.includes(option));
+    }
+  }
+  const missing = spawnSync(process.execPath, [cli], { encoding: "utf8", timeout: 10000 });
+  assert.equal(missing.status, 2);
+  assert.equal(missing.stdout, "");
+  assert.match(missing.stderr, /Uso:/);
+});
+
 test("CLI exposes product risk with expiry window and preserves legacy output", t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-cli-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

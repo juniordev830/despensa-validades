@@ -45,6 +45,10 @@ válido, imprime apenas `{"valid": true}` (formatado como JSON) e sai com códig
 Use essa opção sozinha; ela não valida arquivos de reposição ou demanda, nem
 modifica o cenário.
 
+Para listar as opções sem abrir um cenário, execute `node dist/cli.js --help`
+(depois de compilar). A ajuda lista os modos de vencimento, reposição,
+consumo e validação.
+
 ## Testes
 
 `npm test` compila o TypeScript e roda testes automatizados cobrindo ordem FEFO, empate, imutabilidade, histórico, datas inválidas, duplicidade, consumo e descarte.
