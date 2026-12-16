@@ -439,3 +439,36 @@ test("CLI expiry product filter composes with status and anonymous counts", t =>
   }
   assert.equal(fs.readFileSync(file, "utf8"), source);
 });
+
+test("CLI validates a scenario without publishing inventory or movement details", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-validate-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "scenario.json");
+  const scenario = {
+    lots: [{ id: "lote-teste", product: "Arroz", expiresOn: "2026-12-31", quantity: 2 }],
+    movements: [{ product: "Arroz", quantity: 1, kind: "consumed" }],
+  };
+  const original = JSON.stringify(scenario);
+  fs.writeFileSync(file, original);
+  const valid = run(file, "--validate-only");
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.equal(valid.stderr, "");
+  assert.deepEqual(JSON.parse(valid.stdout), { valid: true });
+  assert.equal(fs.readFileSync(file, "utf8"), original);
+
+  for (const flags of [["--validate-only"], ["--as-of=2026-12-15"]]) {
+    const incompatible = run(file, "--validate-only", ...flags);
+    assert.equal(incompatible.status, 2);
+    assert.equal(incompatible.stdout, "");
+    assert.match(incompatible.stderr, /--validate-only/);
+  }
+
+  scenario.movements[0].quantity = 3;
+  const invalidInput = JSON.stringify(scenario);
+  fs.writeFileSync(file, invalidInput);
+  const invalid = run(file, "--validate-only");
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /Movimento 1:/);
+  assert.equal(fs.readFileSync(file, "utf8"), invalidInput);
+});

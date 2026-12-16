@@ -33,6 +33,18 @@ permanece intacto. Se um lote for inválido, a CLI indica sua posição na lista
 (`Lote 2:`, por exemplo), sem emitir relatório parcial. Veja a
 [especificação do lote](docs/specs/002-campos-de-lote.md).
 
+Para conferir um cenário sem imprimir estoque nem histórico, use:
+
+```bash
+node dist/cli.js examples/scenario.json --validate-only
+```
+
+A CLI verifica os lotes e simula os movimentos em memória. Se tudo estiver
+válido, imprime apenas `{"valid": true}` (formatado como JSON) e sai com código
+0. Caso contrário, informa o erro em stderr, não gera JSON e sai com código 2.
+Use essa opção sozinha; ela não valida arquivos de reposição ou demanda, nem
+modifica o cenário.
+
 ## Testes
 
 `npm test` compila o TypeScript e roda testes automatizados cobrindo ordem FEFO, empate, imutabilidade, histórico, datas inválidas, duplicidade, consumo e descarte.

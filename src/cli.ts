@@ -176,9 +176,14 @@ function parseOptions(flags: string[]): Options {
 
 try {
   if (process.argv.length < 3) {
-    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--expiry-product=NOME] [--counts-only] [--only-orders] [--shortages-only]");
+    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--expiry-product=NOME] [--counts-only] [--only-orders] [--shortages-only] ou node dist/cli.js CENARIO.json --validate-only");
   }
-  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly } = parseOptions(process.argv.slice(3));
+  const flags = process.argv.slice(3);
+  const validateOnly = flags.includes("--validate-only");
+  if (validateOnly && flags.length !== 1) {
+    throw new Error("--validate-only deve ser usada sem outras opções");
+  }
+  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly } = parseOptions(validateOnly ? [] : flags);
   const raw = readJson(process.argv[2]);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Cenario invalido");
   const scenario = raw as Scenario;
@@ -207,7 +212,9 @@ try {
     }
   }
   let output: unknown;
-  if (asOf === undefined) {
+  if (validateOnly) {
+    output = { valid: true };
+  } else if (asOf === undefined) {
     output = report(pantry);
   } else if (restockOnly && restockPath !== undefined) {
     const restock = restockReport(pantry, readJson(restockPath) as RestockRule[], asOf);
