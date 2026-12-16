@@ -174,10 +174,23 @@ function parseOptions(flags: string[]): Options {
   return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly };
 }
 
-try {
-  if (process.argv.length < 3) {
-    throw new Error("Uso: node dist/cli.js examples/scenario.json [--as-of=AAAA-MM-DD] [--window=7] [--restock=REGRAS.json] [--plan=DEMANDAS.json] [--product-risk-only | --expiry-only | --restock-only | --plan-only] [--expiry-status=expired|due_soon|fresh] [--expiry-product=NOME] [--counts-only] [--only-orders] [--shortages-only] ou node dist/cli.js CENARIO.json --validate-only");
+const usage = [
+  "Uso: node dist/cli.js CENARIO.json [OPÇÕES]",
+  "     node dist/cli.js CENARIO.json --validate-only",
+  "     node dist/cli.js --help",
+  "Vencimentos: --as-of=AAAA-MM-DD --window=7 --expiry-only",
+  "  Filtros: --expiry-status=expired|due_soon|fresh --expiry-product=NOME --counts-only",
+  "Risco por produto: --product-risk-only (com --as-of)",
+  "Reposição: --restock=REGRAS.json --restock-only --only-orders (com --as-of)",
+  "Consumo: --plan=DEMANDAS.json --plan-only --shortages-only (com --as-of)",
+].join("\n");
+
+function main(): void {
+  if (process.argv.length === 3 && ["--help", "-h"].includes(process.argv[2])) {
+    process.stdout.write(usage + "\n");
+    return;
   }
+  if (process.argv.length < 3) throw new Error(usage);
   const flags = process.argv.slice(3);
   const validateOnly = flags.includes("--validate-only");
   if (validateOnly && flags.length !== 1) {
@@ -259,6 +272,10 @@ try {
     }
   }
   process.stdout.write(JSON.stringify(output, null, 2) + "\n");
+}
+
+try {
+  main();
 } catch (error) {
   process.stderr.write("Erro: " + (error instanceof Error ? error.message : String(error)) + "\n");
   process.exitCode = 2;
