@@ -54,6 +54,7 @@ interface Options {
   onlyOrders: boolean;
   planOnly: boolean;
   shortagesOnly: boolean;
+  failOnShortage: boolean;
 }
 
 function parseOptions(flags: string[]): Options {
@@ -70,6 +71,7 @@ function parseOptions(flags: string[]): Options {
   let onlyOrders = false;
   let planOnly = false;
   let shortagesOnly = false;
+  let failOnShortage = false;
   for (const flag of flags) {
     if (flag.startsWith("--as-of=")) {
       if (asOf !== undefined) throw new Error("Opcao --as-of duplicada");
@@ -114,6 +116,9 @@ function parseOptions(flags: string[]): Options {
     } else if (flag === "--only-orders") {
       if (onlyOrders) throw new Error("Opção --only-orders duplicada");
       onlyOrders = true;
+    } else if (flag === "--fail-on-shortage") {
+      if (failOnShortage) throw new Error("Opção --fail-on-shortage duplicada");
+      failOnShortage = true;
     } else if (flag === "--shortages-only") {
       if (shortagesOnly) throw new Error("Opção --shortages-only duplicada");
       shortagesOnly = true;
@@ -133,6 +138,7 @@ function parseOptions(flags: string[]): Options {
   if (planPath !== undefined && asOf === undefined) {
     throw new Error("Informe --as-of junto com --plan");
   }
+  if (failOnShortage && !planOnly) throw new Error("--fail-on-shortage exige --plan-only");
   if (shortagesOnly && !planOnly) throw new Error("--shortages-only exige --plan-only");
   if (planOnly) {
     if (asOf === undefined) throw new Error("Informe --as-of junto com --plan-only");
@@ -171,7 +177,7 @@ function parseOptions(flags: string[]): Options {
   if (expiryOnly && (restockPath !== undefined || planPath !== undefined)) {
     throw new Error("--expiry-only é incompatível com --restock e --plan");
   }
-  return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly };
+  return { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly, failOnShortage };
 }
 
 const usage = [
@@ -182,7 +188,7 @@ const usage = [
   "  Filtros: --expiry-status=expired|due_soon|fresh --expiry-product=NOME --counts-only",
   "Risco por produto: --product-risk-only (com --as-of)",
   "Reposição: --restock=REGRAS.json --restock-only --only-orders (com --as-of)",
-  "Consumo: --plan=DEMANDAS.json --plan-only --shortages-only (com --as-of)",
+  "Consumo: --plan=DEMANDAS.json --plan-only [--shortages-only] [--fail-on-shortage] (com --as-of)",
 ].join("\n");
 
 function main(): void {
@@ -196,7 +202,7 @@ function main(): void {
   if (validateOnly && flags.length !== 1) {
     throw new Error("--validate-only deve ser usada sem outras opções");
   }
-  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly } = parseOptions(validateOnly ? [] : flags);
+  const { asOf, windowDays, restockPath, planPath, productRiskOnly, expiryOnly, countsOnly, expiryStatus, expiryProduct, restockOnly, onlyOrders, planOnly, shortagesOnly, failOnShortage } = parseOptions(validateOnly ? [] : flags);
   const raw = readJson(process.argv[2]);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Cenario invalido");
   const scenario = raw as Scenario;
@@ -236,6 +242,7 @@ function main(): void {
     } : restock;
   } else if (planOnly && planPath !== undefined) {
     const plan = planConsumption(pantry, readJson(planPath) as PlannedDemand[], asOf);
+    if (failOnShortage && plan.totalMissing > 0) process.exitCode = 1;
     output = shortagesOnly ? {
       asOf: plan.asOf,
       totalMissing: plan.totalMissing,

@@ -396,6 +396,21 @@ test("CLI exports only simulated shortages without lot details", t => {
   const empty = run(scenario, flags[0], "--plan=" + covered, "--plan-only", "--shortages-only");
   assert.equal(empty.status, 0, empty.stderr);
   assert.deepEqual(JSON.parse(empty.stdout), { asOf: "2026-11-08", totalMissing: 0, demands: [] });
+  const shortage = run(scenario, ...flags, "--shortages-only", "--fail-on-shortage");
+  assert.equal(shortage.status, 1, shortage.stderr);
+  assert.equal(shortage.stdout, result.stdout);
+  const enough = run(scenario, flags[0], "--plan=" + covered, "--plan-only", "--fail-on-shortage");
+  assert.equal(enough.status, 0, enough.stderr);
+  assert.equal(JSON.parse(enough.stdout).totalMissing, 0);
+  for (const invalidFlags of [
+    [...flags.slice(0, 2), "--fail-on-shortage"],
+    [...flags, "--fail-on-shortage", "--fail-on-shortage"],
+  ]) {
+    const rejected = run(scenario, ...invalidFlags);
+    assert.equal(rejected.status, 2, rejected.stderr);
+    assert.equal(rejected.stdout, "");
+  }
+  assert.deepEqual([scenario, demandFile].map(input => fs.readFileSync(input)), originals);
   const invalid = run(scenario, ...flags.slice(0, 2), "--shortages-only");
   assert.equal(invalid.status, 2);
   assert.equal(invalid.stdout, "");
