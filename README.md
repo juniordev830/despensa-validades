@@ -171,6 +171,12 @@ unidades faltantes. A lista segue a ordem da simulação e não contém
 identificadores de lote, alocações nem saldos. Sem faltas, a lista é vazia
 e o total é zero.
 
+Para usar a simulação em automações, acrescente `--fail-on-shortage`.
+O JSON sai normalmente, mas o processo retorna 1 se houver falta, 0 se
+a demanda for atendida e 2 se a entrada for inválida. Exige `--plan-only`
+e pode ser combinado com `--shortages-only`. Nenhum estoque é alterado.
+
+
 **Importante:** trata-se de uma projecao local, sem reserva real de estoque,
 sem compras automaticas e sem previsao de demanda. A simulacao considera
 quantidades e datas explicitamente informadas; nao substitui controles de
