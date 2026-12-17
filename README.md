@@ -19,12 +19,37 @@ MVP em **TypeScript** para controlar lotes de alimentos e evitar desperdício, p
 
 ```mermaid
 flowchart TD
-    file["Cenário JSON local"] --> cli["CLI: lê e valida a entrada"]
-    cli --> pantry["Domínio: cadastra lotes e aplica movimentos FEFO"]
-    pantry --> state["Estoque e histórico em memória"]
-    state --> reports["Modo escolhido: estoque, alertas, risco, reposição ou simulação"]
-    reports --> output["Terminal: relatório JSON"]
-    state --> check["Modo de validação: confirmação sem relatório"]
+    subgraph local["Entradas locais"]
+        sample["Cenário de exemplo<br/>examples/scenario.json"]
+        aux["Regras ou demandas<br/>JSON auxiliar informado"]
+    end
+    subgraph ui["Terminal e estoque"]
+        cli["Validação e saída JSON<br/>src/cli.ts"]
+        stock["Movimentos e estoque FEFO<br/>src/pantry.ts"]
+    end
+    subgraph projections["Relatórios e simulação"]
+        expiry["Alertas por validade<br/>src/expiry.ts"]
+        risk["Risco por produto<br/>src/product-risk.ts"]
+        restock["Sugestões de reposição<br/>src/restock.ts"]
+        plan["Prévia de consumo<br/>src/meal-plan.ts"]
+    end
+    sample -->|lotes e movimentos| cli
+    aux -.->|nos modos adicionais| cli
+    cli -->|reconstrói em memória| stock
+    stock -->|ordena lotes| expiry
+    expiry -->|entrega classificação| risk
+    expiry -->|informa vencimentos| restock
+    stock -->|fornece lotes| plan
+
+    classDef terminal fill:#DCEBFA,stroke:#54779D,color:#172B41,rx:8px,ry:8px
+    classDef reports fill:#DDF0E5,stroke:#51846D,color:#183A2B,rx:8px,ry:8px
+    classDef files fill:#FBE8D7,stroke:#A37549,color:#462E1B,rx:8px,ry:8px
+    class cli,stock terminal
+    class expiry,risk,restock,plan reports
+    class sample,aux files
+    style ui fill:#F1F6FD,stroke:#54779D,color:#172B41,rx:12px,ry:12px
+    style projections fill:#EFF8F2,stroke:#51846D,color:#183A2B,rx:12px,ry:12px
+    style local fill:#FFF6ED,stroke:#A37549,color:#462E1B,rx:12px,ry:12px
 ```
 
 A [CLI](src/cli.ts) reconstrói o estoque do cenário em cada execução. As regras
