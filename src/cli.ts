@@ -13,25 +13,45 @@ declare const process: {
 };
 const fs = require("node:fs");
 
+class InputError extends Error {}
+
 function readJson(path: string): unknown {
   const maxBytes = 5 * 1024 * 1024;
-  const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  let raw: Uint8Array;
   try {
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile()) throw new Error("Entrada precisa ser arquivo regular");
-    if (stat.size > maxBytes) throw new Error("JSON excede 5 MiB");
-    const data = new Uint8Array(maxBytes + 1);
-    let used = 0;
-    while (used < data.length) {
-      const count = fs.readSync(fd, data, used, data.length - used, null);
-      if (count === 0) break;
-      used += count;
+    const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    try {
+      const stat = fs.fstatSync(fd);
+      if (!stat.isFile()) throw new InputError("Entrada precisa ser arquivo regular");
+      if (stat.size > maxBytes) throw new InputError("JSON excede 5 MiB");
+      const data = new Uint8Array(maxBytes + 1);
+      let used = 0;
+      while (used < data.length) {
+        const count = fs.readSync(fd, data, used, data.length - used, null);
+        if (count === 0) break;
+        used += count;
+      }
+      if (used > maxBytes) throw new InputError("JSON excede 5 MiB");
+      raw = data.subarray(0, used);
+    } finally {
+      fs.closeSync(fd);
     }
-    if (used > maxBytes) throw new Error("JSON excede 5 MiB");
-    const content = new TextDecoder("utf-8", { fatal: true }).decode(data.subarray(0, used));
+  } catch (error) {
+    if (error instanceof InputError) throw error;
+    // OS errors can include private file paths.
+    throw new Error("Não foi possível ler o arquivo de entrada");
+  }
+  let content: string;
+  try {
+    content = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+  } catch {
+    throw new Error("Entrada precisa ser UTF-8 válido");
+  }
+  try {
     return JSON.parse(content);
-  } finally {
-    fs.closeSync(fd);
+  } catch {
+    // Native parser errors may quote arbitrary input contents.
+    throw new Error("JSON inválido no arquivo de entrada");
   }
 }
 
@@ -126,7 +146,7 @@ function parseOptions(flags: string[]): Options {
       if (planOnly) throw new Error("Opção --plan-only duplicada");
       planOnly = true;
     } else {
-      throw new Error("Opcao desconhecida: " + flag);
+      throw new Error("Opcao desconhecida: consulte --help");
     }
   }
   if (windowDays !== undefined && asOf === undefined) {

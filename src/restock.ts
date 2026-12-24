@@ -41,13 +41,13 @@ export function restockReport(pantry: Pantry, rules: RestockRule[], asOf: string
   }
   const seen = new Set<string>();
 
-  const suggestions = rules.map(rule => {
+  const suggestions = rules.map((rule, index) => {
     if (!rule || typeof rule !== "object" ||
         !isValidName(rule.product)) {
       throw new Error("Produto de reposicao invalido");
     }
     const product = rule.product.trim();
-    if (seen.has(product)) throw new Error("Regra duplicada para " + product);
+    if (seen.has(product)) throw new Error("Regra duplicada na posicao " + (index + 1));
     seen.add(product);
 
     if (!Number.isSafeInteger(rule.minimumUnits) ||
