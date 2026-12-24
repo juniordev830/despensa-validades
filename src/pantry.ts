@@ -61,7 +61,7 @@ export function registerLot(pantry: Pantry, lot: Lot): Pantry {
   const id = lot.id.trim();
   const product = lot.product.trim();
   if (pantry.lots.some(current => current.id === id)) {
-    throw new Error("Lote duplicado: " + id);
+    throw new Error("Lote duplicado");
   }
   return {
     lots: [...pantry.lots, { id, product, expiresOn: lot.expiresOn, quantity: lot.quantity }],
@@ -101,8 +101,8 @@ export function moveStock(
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || compareLotIds(a.id, b.id));
   const available = eligible.reduce((sum, lot) => sum + lot.quantity, 0);
   if (available < quantity) {
-    const detail = kind === "consumed" && date !== undefined ? " na data " + date : "";
-    throw new Error("Estoque insuficiente" + detail + " para " + normalizedProduct);
+    const detail = kind === "consumed" && date !== undefined ? " na data informada" : "";
+    throw new Error("Estoque insuficiente" + detail);
   }
   let remaining = quantity;
   const selected = new Map<string, number>();

@@ -502,3 +502,68 @@ test("CLI validates a scenario without publishing inventory or movement details"
   assert.match(invalid.stderr, /Movimento 1:/);
   assert.equal(fs.readFileSync(file, "utf8"), invalidInput);
 });
+
+test("CLI input failures do not disclose file paths or malformed JSON", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-private-"));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const marker = "PRIVATE_FIXTURE_83";
+  const scenario = path.join(dir, marker + ".json");
+  const valid = '{"lots":[],"movements":[]}';
+  const malformed = '{"lots":[' + marker + '],"movements":[]}';
+  fs.writeFileSync(scenario, malformed);
+  for (const [file, flags, reason] of [
+    [scenario, ["--validate-only"], /JSON inválido/],
+    [path.join(dir, marker + "-missing.json"), [], /arquivo de entrada/],
+  ]) {
+    const result = run(file, ...flags);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.doesNotMatch(result.stderr, new RegExp(marker.slice(0, 8)));
+    assert.match(result.stderr, reason);
+  }
+  assert.equal(fs.readFileSync(scenario, "utf8"), malformed);
+  fs.writeFileSync(scenario, valid);
+  const auxiliary = path.join(dir, "aux.json");
+  fs.writeFileSync(auxiliary, malformed);
+  for (const mode of ["restock", "plan"]) {
+    const result = run(scenario, "--as-of=2026-12-31", "--" + mode + "=" + auxiliary);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.doesNotMatch(result.stderr, new RegExp(marker.slice(0, 8)));
+    assert.match(result.stderr, /JSON inválido/);
+    assert.equal(fs.readFileSync(auxiliary,"utf8"), malformed);
+  }
+  const duplicated = JSON.stringify([
+    {product: marker, minimumUnits: 1, targetUnits: 2},
+    {product: marker, minimumUnits: 1, targetUnits: 2},
+  ]);
+  fs.writeFileSync(auxiliary, duplicated);
+  const repeat = run(scenario, "--as-of=2026-12-31", "--restock=" + auxiliary);
+  assert.equal(repeat.status, 2);
+  assert.equal(repeat.stdout, "");
+  assert.match(repeat.stderr, /Regra duplicada na posicao 2/);
+  assert.doesNotMatch(repeat.stderr, new RegExp(marker));
+  assert.equal(fs.readFileSync(auxiliary, "utf8"), duplicated);
+  assert.equal(fs.readFileSync(scenario,"utf8"),valid);
+});
+
+test("validation errors locate records without exposing private identifiers or names", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),"pantry-redact-"));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const file = path.join(dir,"scenario.json");
+  const marker = "PRIVATE_LOT_83";
+  const lot = {id:marker,product:marker,expiresOn:"2027-01-01",quantity:1};
+  for (const [scenario,reason] of [
+    [{lots:[lot,lot],movements:[]},/Lote 2: Lote duplicado/],
+    [{lots:[lot],movements:[{product:marker,kind:"consumed",quantity:2,date:"2026-12-31"}]},/Movimento 1: Estoque insuficiente na data/],
+  ]) {
+    const input = JSON.stringify(scenario);
+    fs.writeFileSync(file,input);
+    const result=run(file,"--validate-only");
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,"");
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,new RegExp(marker.slice(0, 8)));
+    assert.equal(fs.readFileSync(file,"utf8"),input);
+  }
+});

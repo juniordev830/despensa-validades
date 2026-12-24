@@ -26,7 +26,7 @@ flowchart TD
             aux["Regras ou demandas<br/>JSON auxiliar informado"]
         end
         subgraph ui["Terminal e estoque"]
-            cli["Validação e saída JSON<br/>src/cli.ts"]
+            cli["Leitura limitada, diagnóstico sem dados e saída JSON<br/>src/cli.ts"]
             stock["Movimentos e estoque FEFO<br/>src/pantry.ts"]
         end
         subgraph projections["Relatórios e simulação"]
@@ -248,6 +248,11 @@ node dist/cli.js examples/scenario.json --as-of=2026-11-08 --product-risk-only
 
 
 Todos os arquivos JSON da CLI (cenário, regras e demandas) devem ser arquivos regulares UTF-8 de até 5 MiB. Entradas inválidas ou acima do limite terminam com código 2 e sem relatório parcial.
+Erros de leitura, UTF-8 e sintaxe JSON não mostram caminhos nem trechos do
+arquivo. Lotes duplicados, estoque insuficiente e regras duplicadas são
+identificados pelo tipo e, quando aplicável, pela posição, sem imprimir o
+ID ou nome do produto. Relatórios completos continuam mostrando os dados
+solicitados; use as opções agregadas para compartilhar somente os totais.
 
 ## Documentação de desenvolvimento
 
