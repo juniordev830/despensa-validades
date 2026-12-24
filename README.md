@@ -26,7 +26,7 @@ flowchart TD
             aux["Regras ou demandas<br/>JSON auxiliar informado"]
         end
         subgraph ui["Terminal e estoque"]
-            cli["Leitura limitada, diagnóstico sem dados e saída JSON<br/>src/cli.ts"]
+            cli["CLI local / despensa-validades<br/>leitura limitada e saída JSON<br/>src/cli.ts"]
             stock["Movimentos e estoque FEFO<br/>src/pantry.ts"]
         end
         subgraph projections["Relatórios e simulação"]
@@ -68,7 +68,7 @@ origem. Os modos de reposição e simulação recebem um JSON auxiliar.
 Instale Node.js 22+ e execute os comandos a partir da raiz:
 
 ```bash
-npm install
+npm ci --ignore-scripts
 npm test
 node dist/cli.js examples/scenario.json
 ```
@@ -96,6 +96,41 @@ modifica o cenário.
 Para listar as opções sem abrir um cenário, execute `node dist/cli.js --help`
 (depois de compilar). A ajuda lista os modos de vencimento, reposição,
 consumo e validação.
+
+## Pacote local instalável (0.1.0)
+
+O código está licenciado em [MIT](LICENSE). O pacote inclui a licença
+original, documentação, fontes TypeScript, exemplos fictícios e JavaScript
+compilado. Não contém bases reais, testes, dependências instaladas ou
+credenciais. TypeScript 5.9.3 (Apache-2.0) é uma dependência de desenvolvimento,
+registrada com integridade no lockfile; não é instalado para executar a CLI.
+
+Crie um candidato a distribuição **sem publicar no npm**:
+
+```bash
+npm ci --ignore-scripts
+npm test
+mkdir release-0.1.0 && npm pack --ignore-scripts --pack-destination release-0.1.0
+```
+
+A pasta de saída precisa ser nova. Se ela já existir, escolha outro nome
+para evitar sobrescrever o pacote anterior. A partir de uma pasta separada,
+com Node.js 22+ e npm:
+
+```bash
+npm install --offline --ignore-scripts --omit=dev --no-audit --no-fund /caminho/release-0.1.0/despensa-validades-0.1.0.tgz
+npx --no-install despensa-validades --help
+npx --no-install despensa-validades node_modules/despensa-validades/examples/scenario.json --validate-only
+```
+
+Use um cenário de sua escolha; o programa apenas lê os arquivos e escreve
+o resultado no terminal. Guarde versões e cópias dos próprios JSONs em
+local privado. Para retornar a uma versão anterior, reinstale o arquivo
+.tgz correspondente; a CLI não migra nem grava dados. O teste de pacote
+compara dois arquivos tarball gerados do mesmo build e testa instalação
+offline em diretório limpo e execução sem TypeScript. Isso não certifica
+arquivos produzidos por versões distintas de Node/npm ou sistemas distintos.
+Não há publicação comercial ou certificação de segurança alimentar.
 
 ## Testes
 

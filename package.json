@@ -8,5 +8,21 @@
   },
   "devDependencies": {
     "typescript": "5.9.3"
-  }
+  },
+  "description": "Ferramenta local para controle de lotes, consumo FEFO e relatórios de validade",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "despensa-validades": "dist/cli.js"
+  },
+  "files": [
+    "dist/*.js",
+    "examples/*.json",
+    "src/*.ts",
+    "docs/**/*.md",
+    "tsconfig.json",
+    "CHANGELOG.md"
+  ]
 }
