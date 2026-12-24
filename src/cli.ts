@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { emptyPantry, moveStock, registerLot, report, Lot, MovementType, isValidName } from "./pantry";
 import { expiryReport, ExpiryStatus } from "./expiry";
 import { summarizeProductExpiryRisk } from "./product-risk";
