@@ -53,5 +53,18 @@ test("release tarball reproducibly includes executable CLI and license; clean of
   assert.deepEqual(JSON.parse(exec([binary, example, "--validate-only"], consumer)), { valid: true });
   const report = exec([binary, example, "--as-of=2026-11-08"], consumer);
   assert.deepEqual(JSON.parse(report), JSON.parse(exec([path.join(root, "dist", "cli.js"), example, "--as-of=2026-11-08"], consumer)));
+  const restock = path.join(installed, "examples", "restock-rules.json");
+  const demands = path.join(installed, "examples", "consumption-demands.json");
+  const hashes = [restock, demands].map(digest);
+  for (const flags of [
+    ["--as-of=2026-11-08", "--expiry-only", "--counts-only"],
+    ["--as-of=2026-11-08", "--restock=" + restock, "--restock-only"],
+    ["--as-of=2026-11-08", "--plan=" + demands, "--plan-only"],
+  ]) {
+    const packaged = JSON.parse(exec([binary, example, ...flags], consumer));
+    const source = JSON.parse(exec([path.join(root, "dist", "cli.js"), example, ...flags], consumer));
+    assert.deepEqual(packaged, source);
+  }
+  assert.deepEqual([restock, demands].map(digest), hashes);
   assert.equal(digest(example), original);
 });

@@ -10,7 +10,7 @@ CLI TypeScript de lotes de alimento com consumo FEFO e geração de relatórios 
 
 ## Procedimento de validação
 
-`npm install`, `npm test` e `node dist/cli.js examples/scenario.json`.
+`npm ci --ignore-scripts`, `npm test` e `node dist/cli.js examples/scenario.json`.
 
 Se algo não puder ser executado, registrar como pendente, sem afirmar sucesso. Preservar resultados reais de CI vinculados aos commits relevantes.
 
@@ -30,15 +30,28 @@ retorna código 2, stdout vazio e mantém os arquivos inalterados.
 
 Antes de alertas automáticos, documentar política de data local/fuso e como registrar descarte sem duplicação.
 
-Para avaliar uma distribuição comercial, ainda é necessário definir o
-pacote de distribuição e sua versão, garantir instalação reproduzível,
-validar recuperação e integridade do estado persistente caso este seja
-introduzido, e revisar a experiência de uso (inclusive acessibilidade de
-uma eventual interface). A CLI atual somente reconstrói cenários locais
-em memória: não mantém cadastro persistente nem oferece sincronização.
-O formato JSON deve ser analisado quanto à rejeição de chaves duplicadas
-e o tempo/memória de cenários nos limites documentados deve ser medido.
-Não há garantia de adequação a requisitos comerciais ou segurança alimentar.
+## Critérios de distribuição local (0.1.1)
+
+O escopo avaliado é a CLI somente leitura, em Linux/Windows com Node.js 22+.
+O pacote npm local mantém a licença MIT, não instala dependências de execução,
+e é testado em instalação limpa offline sem TypeScript. O teste verifica
+dois tarballs do mesmo build idênticos e o comando instalado. A CI também
+compila e executa a suíte completa em Linux e Windows.
+
+Todos os JSONs têm limite de 5 MiB, 64 contêineres aninhados e chaves únicas
+por objeto. O cenário aceita até 5.000 lotes e movimentos; reposição e
+simulação aceitam até 1.000 regras/demandas. Os diagnósticos não citam
+os caminhos nem as chaves privadas. Planejamento, estoque e relatórios
+são calculados em memória e não gravam os arquivos fornecidos. Em caso de
+falha, corrija o JSON original em uma cópia e execute novamente; para
+reverter uma versão instale o tarball anterior.
+
+Em uma execução local Linux com Node 24.24.0, um cenário fictício de 725.025 bytes, 5.000 lotes e 5.000 movimentos do mesmo produto concluiu a validação em aproximadamente 2,75 s, RSS máxima do subprocesso de 180.668 KiB e SHA-256 de entrada preservado. Outro cenário fictício com 5.000 lotes em ordem inversa, 5.000 movimentos do mesmo produto, 1.000 regras e 1.000 demandas executou o relatório completo em aproximadamente 2,77 s, RSS máxima de 199.144 KiB, 840.920 bytes de entrada e 3.620.805 caracteres de saída; 1.000 sugestões, 1.000 demandas, nenhuma unidade faltante e todos os SHA-256 preservados. São medidas deste ambiente e desses cenários, não garantias universais de latência. Para execução consistente, forneça cópias locais estáveis dos arquivos sem editores concorrentes.
+
+Não há distribuição comercial publicada, cadastro persistente, previsão
+de demanda, UI, sincronização ou integração externa. A entrada e os
+resultados devem ser protegidos pelo operador. Não é um controle de
+segurança alimentar, nem uma certificação de adequação regulatória.
 
 ## Para submeter uma mudança
 
