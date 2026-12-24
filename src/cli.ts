@@ -16,6 +16,36 @@ const fs = require("node:fs");
 
 class InputError extends Error {}
 
+// JSON.parse silently keeps the last member with a repeated name. Scan JSON
+// strings and container boundaries first, comparing decoded names per object.
+// The native parser still validates the complete JSON grammar.
+function rejectAmbiguousJson(content: string): void {
+  const containers: (Set<string> | null)[] = [];
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i];
+    if (ch === "{" || ch === "[") {
+      if (containers.length >= 64) throw new InputError("Limite de profundidade JSON: 64");
+      containers.push(ch === "{" ? new Set<string>() : null);
+    } else if (ch === "}" || ch === "]") {
+      containers.pop();
+    } else if (ch === '"') {
+      const start = i++;
+      while (i < content.length && content[i] !== '"') {
+        if (content[i] === "\\") i++;
+        i++;
+      }
+      let next = i + 1;
+      while (next < content.length && /[ \t\r\n]/.test(content[next])) next++;
+      const keys = containers[containers.length - 1];
+      if (keys && content[next] === ":") {
+        const key = JSON.parse(content.slice(start, i + 1)) as string;
+        if (keys.has(key)) throw new InputError("Chave JSON duplicada no arquivo de entrada");
+        keys.add(key);
+      }
+    }
+  }
+}
+
 function readJson(path: string): unknown {
   const maxBytes = 5 * 1024 * 1024;
   let raw: Uint8Array;
@@ -49,8 +79,10 @@ function readJson(path: string): unknown {
     throw new Error("Entrada precisa ser UTF-8 válido");
   }
   try {
+    rejectAmbiguousJson(content);
     return JSON.parse(content);
-  } catch {
+  } catch (error) {
+    if (error instanceof InputError) throw error;
     // Native parser errors may quote arbitrary input contents.
     throw new Error("JSON inválido no arquivo de entrada");
   }
@@ -230,6 +262,7 @@ function main(): void {
   if (!Array.isArray(scenario.lots) || !Array.isArray(scenario.movements)) {
     throw new Error("Esperados lotes e movimentos em listas");
   }
+  if (scenario.movements.length > 5000) throw new Error("Limite de 5000 movimentos por cenário");
   let pantry = emptyPantry();
   for (const [index, lot] of scenario.lots.entries()) {
     try {

@@ -567,3 +567,61 @@ test("validation errors locate records without exposing private identifiers or n
     assert.equal(fs.readFileSync(file,"utf8"),input);
   }
 });
+
+test("CLI rejects duplicate JSON names, including escaped names, without exposing data", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-duplicate-json-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "PRIVATE_FILE.json");
+  const aux = path.join(dir, "PRIVATE_AUX.json");
+  const hash = p => require("node:crypto").createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+  const scenarios = [
+    '{"lots":[],"lots":[],"movements":[]}',
+    '{"lots":[{"id":"x","product":"p","expiresOn":"2027-01-01","quantity":1,"quantity":2}],"movements":[]}',
+    '{"lots":[],"movements":[],"PRIVATE_KEY":1,"PRIVATE_\\u004bEY":2}',
+    '{"lots":[],"movements":[],"unknown":{"__proto__":1,"__proto__":2}}',
+  ];
+  for (const input of scenarios) {
+    fs.writeFileSync(file, input);
+    const before = hash(file), result = run(file, "--validate-only");
+    assert.equal(result.status, 2, result.stdout);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /chave JSON duplicada/i);
+    assert.doesNotMatch(result.stderr, /PRIVATE|quantity|__proto__/);
+    assert.equal(hash(file), before);
+  }
+  fs.writeFileSync(file, '{"lots":[],"movements":[]}');
+  for (const mode of ["restock", "plan"]) {
+    fs.writeFileSync(aux, '[{"product":"p","product":"PRIVATE_KEY"}]');
+    const before = hash(aux), result = run(file, "--as-of=2027-01-01", `--${mode}=${aux}`);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /chave JSON duplicada/i);
+    assert.doesNotMatch(result.stderr, /PRIVATE|product/);
+    assert.equal(hash(aux), before);
+  }
+  // Names in separate objects and punctuation inside escaped strings are not duplicates.
+  fs.writeFileSync(file, JSON.stringify({lots:[{id:"a",product:'p"x:{',expiresOn:"2027-01-01",quantity:1}, {id:"b", product:'p"x:{',expiresOn:"2027-01-01",quantity:2}], movements:[]}));
+  assert.deepEqual(JSON.parse(run(file,"--validate-only").stdout), {valid:true});
+});
+
+test("CLI bounds JSON nesting and movement work before processing", t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pantry-input-work-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,"scenario.json");
+  fs.writeFileSync(file, '{"lots":[],"movements":[],"extra":'+ '['.repeat(64)+'0'+']'.repeat(64)+'}');
+  let result=run(file,"--validate-only");
+  assert.equal(result.status,2);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr,/profundidade JSON/i);
+  const scenario={lots:[{id:"a",product:"p",quantity:6000,expiresOn:"2027-01-01"}],movements:Array.from({length:5001},()=>({product:"p",quantity:1,kind:"consumed"}))};
+  fs.writeFileSync(file,JSON.stringify(scenario));
+  result=run(file,"--validate-only");
+  assert.equal(result.status,2);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr,/5000 movimentos/);
+  scenario.movements.pop();
+  fs.writeFileSync(file,JSON.stringify(scenario));
+  result=run(file,"--validate-only");
+  assert.equal(result.status,0,result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout),{valid:true});
+});

@@ -2,7 +2,7 @@
 
 **Navegação** · [Funcionalidades implementadas](#funcionalidades-implementadas) · [Executar](#executar) · [Testes](#testes) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
-MVP em **TypeScript** para controlar lotes de alimentos e evitar desperdício, priorizando os itens com vencimento mais próximo (FEFO).
+Ferramenta local em **TypeScript** para analisar lotes de alimentos e apoiar a redução de desperdício, priorizando os itens com vencimento mais próximo (FEFO). A versão 0.1.1 é candidata a distribuição como CLI somente leitura para Node.js 22+ em Linux e Windows. O cenário JSON é fornecido pelo operador; não há cadastro persistente, interface gráfica, autenticação, sincronização nem decisão de segurança alimentar.
 
 ## Funcionalidades implementadas
 
@@ -26,7 +26,7 @@ flowchart TD
             aux["Regras ou demandas<br/>JSON auxiliar informado"]
         end
         subgraph ui["Terminal e estoque"]
-            cli["CLI local / despensa-validades<br/>leitura limitada e saída JSON<br/>src/cli.ts"]
+            cli["CLI local / despensa-validades<br/>JSON limitado, sem chaves repetidas<br/>saída JSON<br/>src/cli.ts"]
             stock["Movimentos e estoque FEFO<br/>src/pantry.ts"]
         end
         subgraph projections["Relatórios e simulação"]
@@ -97,7 +97,7 @@ Para listar as opções sem abrir um cenário, execute `node dist/cli.js --help`
 (depois de compilar). A ajuda lista os modos de vencimento, reposição,
 consumo e validação.
 
-## Pacote local instalável (0.1.0)
+## Pacote local instalável (0.1.1)
 
 O código está licenciado em [MIT](LICENSE). O pacote inclui a licença
 original, documentação, fontes TypeScript, exemplos fictícios e JavaScript
@@ -110,7 +110,7 @@ Crie um candidato a distribuição **sem publicar no npm**:
 ```bash
 npm ci --ignore-scripts
 npm test
-mkdir release-0.1.0 && npm pack --ignore-scripts --pack-destination release-0.1.0
+mkdir release-0.1.1 && npm pack --ignore-scripts --pack-destination release-0.1.1
 ```
 
 A pasta de saída precisa ser nova. Se ela já existir, escolha outro nome
@@ -118,7 +118,7 @@ para evitar sobrescrever o pacote anterior. A partir de uma pasta separada,
 com Node.js 22+ e npm:
 
 ```bash
-npm install --offline --ignore-scripts --omit=dev --no-audit --no-fund /caminho/release-0.1.0/despensa-validades-0.1.0.tgz
+npm install --offline --ignore-scripts --omit=dev --no-audit --no-fund /caminho/release-0.1.1/despensa-validades-0.1.1.tgz
 npx --no-install despensa-validades --help
 npx --no-install despensa-validades node_modules/despensa-validades/examples/scenario.json --validate-only
 ```
@@ -282,8 +282,8 @@ node dist/cli.js examples/scenario.json --as-of=2026-11-08 --product-risk-only
 ```
 
 
-Todos os arquivos JSON da CLI (cenário, regras e demandas) devem ser arquivos regulares UTF-8 de até 5 MiB. Entradas inválidas ou acima do limite terminam com código 2 e sem relatório parcial.
-Erros de leitura, UTF-8 e sintaxe JSON não mostram caminhos nem trechos do
+Todos os arquivos JSON da CLI (cenário, regras e demandas) devem ser arquivos regulares UTF-8 de até 5 MiB, com profundidade máxima de 64 contêineres (objetos ou listas) e sem chaves repetidas no mesmo objeto, inclusive nomes equivalentes por escapes Unicode. Entradas inválidas ou acima do limite terminam com código 2 e sem relatório parcial.
+Erros de leitura, UTF-8, profundidade, duplicidade de chaves e sintaxe JSON não mostram caminhos nem trechos do
 arquivo. Lotes duplicados, estoque insuficiente e regras duplicadas são
 identificados pelo tipo e, quando aplicável, pela posição, sem imprimir o
 ID ou nome do produto. Relatórios completos continuam mostrando os dados
@@ -298,7 +298,7 @@ em demandas da simulação e nas regras de reposição. Espaços comuns nas
 extremidades continuam sendo removidos. Um lote ausente também recebe erro
 de validação explícito.
 
-O cadastro de lotes possui limite de 5.000 registros em uma mesma despensa para evitar expansão ilimitada do estado em memória. O programa recusa estados de despensa sem listas de lotes e movimentos.
+O cadastro de lotes possui limite de 5.000 registros em uma mesma despensa; a CLI aceita no máximo 5.000 movimentos por cenário para evitar expansão ilimitada do estado em memória. O programa recusa estados de despensa sem listas de lotes e movimentos.
 
 ## Código e roteiro de estudo
 
